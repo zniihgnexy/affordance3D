@@ -37,7 +37,7 @@ def pair_meta(index: int, attempt: int, drawn: dict, categories: tuple[str, ...]
     """The truth of one pair. `inv` is robocasa_scene.Inventory; `truth` holds one dict per visit."""
     parts = [{"id": k + 1, "name": p["name"], "fixture": p["fixture"], "fixture_type": p["fixture_type"],
               "joint_type": p["joint_type"], "unit": UNITS[p["joint_type"]], "range": [round(r, 6) for r in p["range"]],
-              "theta_closed": closed_theta(*p["range"]), "eligible": bool(p["eligible"]),
+              "theta_closed": closed_theta(*p["range"]), "eligible": bool(p["eligible"]), "parent": p["parent"],
               "static_open": p["name"] in static_open, "visits": [truth[0]["parts"][k], truth[1]["parts"][k]]}
              for k, p in enumerate(inv.parts)]
     first = len(parts) + 1
@@ -54,7 +54,7 @@ def pair_meta(index: int, attempt: int, drawn: dict, categories: tuple[str, ...]
 
 
 def manifest_entry(meta: dict) -> dict:
-    keys = ("category", "target", "instance", "before", "after", "delta", "unit", "distance_m", "seen_frames")
+    keys = ("category", "target", "instance", "before", "after", "delta", "unit", "distance_m", "carries", "seen_frames")
     return {"pair": meta["pair"], "index": meta["index"], "attempt": meta["attempt"],
             "layout": meta["scene"]["layout"], "style": meta["scene"]["style"],
             "categories": [c["category"] for c in meta["changes"]],
@@ -108,6 +108,21 @@ def part_motion_errors(part: dict, tol_m: float, tol_rad: float) -> list[str]:
         errors.append(f"{part['name']}: pose after delta theta {delta:+.4f} {part['unit']} is off by {gap_m:.5f} m "
                       f"and {gap_rad:.5f} rad")
     return errors
+
+
+def carried(meta: dict) -> set[str]:
+    """Parts nested under a part that changed (they move with it although their own theta stays)."""
+    parent = {p["name"]: p.get("parent") for p in meta["parts"]}
+    changed = {c["target"] for c in meta["changes"] if c["category"] == "articulation"}
+    moved = set()
+    for name, first in parent.items():
+        above = first
+        while above is not None:
+            if above in changed:
+                moved.add(name)
+                break
+            above = parent.get(above)
+    return moved
 
 
 def change_errors(meta: dict, cfg: dict) -> list[str]:
@@ -213,7 +228,12 @@ def check_run(folder: Path, cfg: dict) -> dict:
         found = [f"{entry['pair']}: manifest entry differs from meta.json"] if manifest_entry(meta) != entry else []
         if sorted(entry["categories"]) != sorted(plans[entry["index"]].categories):
             found.append(f"{entry['pair']}: categories differ from the plan")
+        riders = carried(meta)
         for part in meta["parts"]:
+            if part["name"] in riders:  # its own theta must stay; its pose follows the changed part above it
+                if part["visits"][0]["theta"] != part["visits"][1]["theta"]:
+                    found.append(f"{entry['pair']}: {part['name']}: theta changed on a carried part")
+                continue
             found += [f"{entry['pair']}: {e}" for e in part_motion_errors(part, tol["pose_m"], tol["pose_rad"])]
         found += [f"{entry['pair']}: {e}" for e in change_errors(meta, cfg) + file_errors(pair_dir, meta, cfg)]
         errors += found

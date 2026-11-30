@@ -81,7 +81,7 @@ def write_pair(folder, meta):
             Image.fromarray(np.zeros((H, W, 3), np.uint8)).save(v / "rgb" / f"{i:06d}.png")
             Image.fromarray(np.full((H, W), 1500, np.uint16)).save(v / "depth" / f"{i:06d}.png")
             Image.fromarray(np.zeros((H, W), np.uint16)).save(v / "mask" / f"{i:06d}.png")
-        np.save(v / "instance_pixels.npy", np.zeros((FRAMES, 4), np.int32))
+        np.save(v / "instance_pixels.npy", np.zeros((FRAMES, 1 + len(meta["parts"]) + len(meta["objects"])), np.int32))
         (v / "cameras.json").write_text(json.dumps({"K": np.eye(3).tolist(), "cam_to_world": [np.eye(4).tolist()] * FRAMES}))
     (pair / "meta.json").write_text(json.dumps(meta))
     (pair / "timing.json").write_text(json.dumps({"total_s": 1.0}))
@@ -201,3 +201,36 @@ def test_compare_pairs_ignores_timing_and_finds_changed_files(tmp_path):
     assert M.compare_pairs(a.parent, b.parent, ["pair_0000"])["differences"] == {}
     Image.fromarray(np.ones((H, W, 3), np.uint8)).save(b / "visit_0" / "rgb" / "000000.png")
     assert M.compare_pairs(a.parent, b.parent, ["pair_0000"])["differences"] == {"pair_0000": ["visit_0/rgb/000000.png"]}
+
+
+def rider():
+    """A button fixed on the door 0.3 m from the hinge: its own theta stays 0, its pose follows the door."""
+    def at(theta_door):
+        c, s = np.cos(theta_door), np.sin(theta_door)
+        tip = [1.0 + 0.3 * c, 0.3 * s, 0.6]
+        return part_visit(0.0, tip, quat_z(theta_door), axis=(c, s, 0.0), pivot=tip)
+
+    return {"id": 4, "name": "cab_button_joint", "fixture": "cab", "fixture_type": "HingeCabinet",
+            "joint_type": "prismatic", "unit": "m", "range": [0.0, 0.002], "theta_closed": 0.0, "eligible": False,
+            "static_open": False, "parent": "cab_rightdoorhinge", "visits": [at(0.0), at(1.2)]}
+
+
+def test_parts_carried_by_a_changed_part_move_with_it(tmp_path):
+    meta = make_meta()
+    meta["parts"].append(rider())
+    meta["changes"][0]["carries"] = ["cab_button_joint"]
+    assert M.carried(meta) == {"cab_button_joint"}
+    assert M.part_motion_errors(meta["parts"][-1], 1e-4, 1e-3)  # judged alone it would look wrong
+    write_pair(tmp_path, meta)
+    (tmp_path / "manifest.json").write_text(json.dumps([M.manifest_entry(meta)]))
+    assert M.check_run(tmp_path, CFG)["errors"] == []
+
+
+def test_a_carried_part_that_changes_its_own_theta_is_caught(tmp_path):
+    meta = make_meta()
+    meta["parts"].append(rider())
+    meta["parts"][-1]["visits"][1]["theta"] = 0.001
+    write_pair(tmp_path, meta)
+    (tmp_path / "manifest.json").write_text(json.dumps([M.manifest_entry(meta)]))
+    errors = M.check_run(tmp_path, CFG)["errors"]
+    assert any("theta changed on a carried part" in e for e in errors)

@@ -183,6 +183,11 @@ def inventory(env, cfg: dict) -> Inventory:
                       "range": [float(v) for v in m.jnt_range[j]], "joint": j, "qpos": int(m.jnt_qposadr[j]),
                       "body": body, "eligible": eligible_joint(name, cfg["parts"]["include"], cfg["parts"]["exclude"])})
         part_of_body[body] = len(parts)
+    for part in parts:  # the nearest part above this one (a button on a dishwasher door moves with the door)
+        b, part["parent"] = int(m.body_parentid[part["body"]]), None
+        while b > 0 and part["parent"] is None:
+            part["parent"] = parts[part_of_body[b] - 1]["name"] if part_of_body[b] else None
+            b = int(m.body_parentid[b])
     infos = {c["name"]: c.get("info", {}) for c in env.object_cfgs}
     objects = []
     for name in sorted(env.objects):
@@ -363,6 +368,9 @@ class Camera:
         self.option.geomgroup[:] = 0
         for g in cfg["visible_groups"]:
             self.option.geomgroup[g] = 1
+        self.option.sitegroup[:] = 0  # sites (the hidden robot's markers among them) write depth even when unseen
+        for g in cfg["visible_site_groups"]:
+            self.option.sitegroup[g] = 1
         self.ray_groups = np.array(self.option.geomgroup, dtype=np.uint8)
         self.instance_of_geom = np.append(inv.instance_of_geom, 0).astype(np.uint16)
 

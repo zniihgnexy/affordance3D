@@ -106,6 +106,17 @@ def _render_visit(camera, eyes: np.ndarray, targets: np.ndarray, out: Path, cfg:
             "pixels": np.array(pixels)}
 
 
+def _above(parts: list[dict], part: dict, name: str) -> bool:
+    """True when part `name` is an ancestor of `part`."""
+    parent = {p["name"]: p["parent"] for p in parts}
+    above = part["parent"]
+    while above is not None:
+        if above == name:
+            return True
+        above = parent.get(above)
+    return False
+
+
 def _changes_record(draw: P.PairDraw, inv, poses: list[dict]) -> list[dict]:
     index = {p["name"]: k + 1 for k, p in enumerate(inv.parts)}
     index.update({o["name"]: len(inv.parts) + 1 + k for k, o in enumerate(inv.objects)})
@@ -113,6 +124,8 @@ def _changes_record(draw: P.PairDraw, inv, poses: list[dict]) -> list[dict]:
     records = []
     for change in draw.changes:
         record = {"category": change.category, "target": change.target, "instance": index[change.target]}
+        if change.category == "articulation":  # nested parts that move with the target
+            record["carries"] = [p["name"] for p in inv.parts if _above(inv.parts, p, change.target)]
         if change.category == "articulation":
             record.update(before={"theta": round(change.before, 6)}, after={"theta": round(change.after, 6)},
                           delta=round(change.after - change.before, 6), unit=units[change.target])
