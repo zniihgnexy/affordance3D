@@ -3,7 +3,9 @@
 A box comes from the instance mask where the changed part or object is visible in that visit; where it is not (an
 object before it is added or after it is removed), the box is its 3D bounding box from the other visit projected into
 this view, drawn thin. Labels give the category and, for an articulation, theta before and after with its unit and
-whether the part opens or closes. The figure shows third-party renders, so it is attached to the issue, not committed.
+whether the part opens or closes. A second sheet gives every change of the same pairs its own close-up: the frame
+where it is best seen in each visit (for a rigid move, its old place in visit 1 and its new place in visit 2).
+The figures show third-party renders, so they are attached to the issue, not committed.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from affordance3d.geometry import project
 COLOURS = {"articulation": (230, 60, 40), "rigid_move": (40, 120, 230), "addition": (30, 170, 70),
            "removal": (200, 60, 200)}
 SHORT = {"articulation": "ARTIC", "rigid_move": "MOVED", "addition": "ADDED", "removal": "REMOVED"}
+CLOSEUP_HEIGHT, CLOSEUPS_PER_PAGE = 220, 15  # layout of the close-up sheet
 
 
 def _font(size: int) -> ImageFont.ImageFont:
@@ -121,6 +124,70 @@ def pair_panel(pair_dir: Path, panel_w: int, min_pixels: int, font, small) -> Im
     return tile
 
 
+def closeup_frames(change: dict, pixels: list[np.ndarray]) -> list[int]:
+    """Frame per visit for a change's close-up."""
+    p0, p1 = (p[:, change["instance"]] for p in pixels)
+    if change["category"] == "rigid_move":
+        return [int(np.argmax(p0)), int(np.argmax(p1))]
+    if change["category"] == "articulation":
+        f = int(np.argmax(np.minimum(p0, p1))) if np.minimum(p0, p1).max() > 0 else int(np.argmax(p0 + p1))
+        return [f, f]
+    f = int(np.argmax(p0 if change["category"] == "removal" else p1))
+    return [f, f]
+
+
+def _crop(rgb: Image.Image, box: tuple[int, int, int, int] | None, margin: float, min_side: int) -> Image.Image:
+    if box is None:
+        return rgb
+    u0, v0, u1, v1 = box
+    half = max(min_side, (1 + margin) * max(u1 - u0, v1 - v0)) / 2
+    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+    return rgb.crop((int(max(0, cu - half)), int(max(0, cv - half)), int(min(rgb.width, cu + half)),
+                     int(min(rgb.height, cv + half))))
+
+
+def closeup_tile(pair_dir: Path, meta: dict, k: int, height: int, min_pixels: int, font) -> Image.Image:
+    """One change: visit 1 and visit 2 cropped around it, boxed, with its label."""
+    change = meta["changes"][k]
+    pixels = [np.load(pair_dir / v["dir"] / "instance_pixels.npy") for v in meta["visits"]]
+    frames = closeup_frames(change, pixels)
+    views, boxes = [], []
+    for visit, v in enumerate(meta["visits"]):
+        mask = np.asarray(Image.open(pair_dir / v["dir"] / "mask" / f"{frames[visit]:06d}.png"))
+        cameras = json.loads((pair_dir / v["dir"] / "cameras.json").read_text())
+        views.append(Image.open(pair_dir / v["dir"] / "rgb" / f"{frames[visit]:06d}.png").convert("RGB"))
+        boxes.append(change_box(meta, change, visit, mask, cameras, frames[visit], min_pixels))
+    crops = []
+    for visit in (0, 1):
+        found = boxes[visit] or (boxes[1 - visit] if frames[0] == frames[1] else None)
+        if found is not None:
+            ImageDraw.Draw(views[visit]).rectangle(found[0], outline=COLOURS[change["category"]],
+                                                   width=3 if found[1] and found is boxes[visit] else 1)
+        crop = _crop(views[visit], None if found is None else found[0], 1.5, 120)
+        crops.append(crop.resize((max(1, int(crop.width * height / crop.height)), height)))
+    line = f"{meta['pair']} change {k + 1}: {label(change, meta)}   frames {frames[0]} | {frames[1]}"
+    tile = Image.new("RGB", (max(crops[0].width + crops[1].width + 6, 620), height + 24), "white")
+    ImageDraw.Draw(tile).text((4, 3), line, fill=COLOURS[change["category"]], font=font)
+    tile.paste(crops[0], (0, 24))
+    tile.paste(crops[1], (crops[0].width + 6, 24))
+    return tile
+
+
+def _pages(tiles: list[Image.Image], per_page: int, stem: str, folder: Path, quality: int) -> list[Path]:
+    pages = []
+    for start in range(0, len(tiles), per_page):
+        group = tiles[start:start + per_page]
+        page = Image.new("RGB", (max(t.width for t in group), sum(t.height + 10 for t in group)), (200, 200, 200))
+        y = 0
+        for tile in group:
+            page.paste(tile, (0, y))
+            y += tile.height + 10
+        path = folder / f"{stem}_{start // per_page + 1}.jpg"
+        page.save(path, quality=quality)
+        pages.append(path)
+    return pages
+
+
 def spot_check(folder: Path, cfg: dict) -> list[Path]:
     """Pick the pairs with the configured seed and write the figure pages into the run folder."""
     spec = cfg["spot_check"]
@@ -128,18 +195,16 @@ def spot_check(folder: Path, cfg: dict) -> list[Path]:
     rng = np.random.default_rng(spec["seed"])
     chosen = sorted(rng.choice(len(entries), size=min(spec["pairs"], len(entries)), replace=False))
     font, small = _font(15), _font(13)
-    tiles = [pair_panel(folder / "pairs" / entries[i]["pair"], spec["panel_width"], cfg["visibility"]["min_pixels"],
-                        font, small) for i in chosen]
-    pages = []
-    for start in range(0, len(tiles), spec["pairs_per_page"]):
-        group = tiles[start:start + spec["pairs_per_page"]]
-        page = Image.new("RGB", (max(t.width for t in group), sum(t.height + 10 for t in group)), (200, 200, 200))
-        y = 0
-        for tile in group:
-            page.paste(tile, (0, y))
-            y += tile.height + 10
-        path = folder / f"spot_check_{start // spec['pairs_per_page'] + 1}.jpg"
-        page.save(path, quality=spec["jpeg_quality"])
-        pages.append(path)
+    min_pixels = cfg["visibility"]["min_pixels"]
+    tiles = [pair_panel(folder / "pairs" / entries[i]["pair"], spec["panel_width"], min_pixels, font, small)
+             for i in chosen]
+    pages = _pages(tiles, spec["pairs_per_page"], "spot_check", folder, spec["jpeg_quality"])
+    closeups = []
+    for i in chosen:
+        pair_dir = folder / "pairs" / entries[i]["pair"]
+        meta = json.loads((pair_dir / "meta.json").read_text())
+        closeups += [closeup_tile(pair_dir, meta, k, CLOSEUP_HEIGHT, min_pixels, small)
+                     for k in range(len(meta["changes"]))]
+    pages += _pages(closeups, CLOSEUPS_PER_PAGE, "spot_check_closeups", folder, spec["jpeg_quality"])
     (folder / "spot_check_pairs.json").write_text(json.dumps([entries[i]["pair"] for i in chosen]))
     return pages
