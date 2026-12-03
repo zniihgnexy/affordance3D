@@ -1,0 +1,50 @@
+{
+ "illustration": "效果示意：仿真真值，不是方法输出",
+ "data": "runs/stage1/robocasa_revisits_v2",
+ "config": {
+  "config": "configs/report/ar_demo_xray.yaml",
+  "overrides": []
+ },
+ "commit": "c790afd",
+ "video": "ar_demo_see_through.mp4",
+ "pairs": [
+  {
+   "pair": "pair_0079",
+   "frame_now": 84,
+   "frame_last_time": 84,
+   "walk_frames_now": [
+    80,
+    81,
+    82,
+    83
+   ],
+   "carried_over_pixels": 37986,
+   "door": "hingecabinet_3_left_group_1_leftdoorhinge",
+   "open_fraction_before": 0.897965,
+   "theta_before": -1.409806,
+   "theta_after": 0.0,
+   "title": "透视记忆：柜门（现在关着）",
+   "drawn": "记忆中里面：没看到放东西",
+   "still": "ar_demo_5_see_through_cabinet.png"
+  },
+  {
+   "pair": "pair_0020",
+   "frame_now": 69,
+   "frame_last_time": 69,
+   "walk_frames_now": [
+    65,
+    66,
+    67,
+    68
+   ],
+   "carried_over_pixels": 46126,
+   "door": "fridge_main_group_fridge_left_door_joint",
+   "open_fraction_before": 0.935254,
+   "theta_before": 1.469093,
+   "theta_after": 0.0,
+   "title": "透视记忆：冰箱门（现在关着）",
+   "drawn": "记忆中里面：没看到放东西",
+   "still": "ar_demo_6_see_through_fridge.png"
+  }
+ ]
+}
