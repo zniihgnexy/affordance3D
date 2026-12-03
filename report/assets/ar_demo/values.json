@@ -1,0 +1,214 @@
+{
+ "illustration": "效果示意：仿真真值，不是方法输出",
+ "data": "runs/stage1/robocasa_revisits_v2",
+ "config": {
+  "config": "configs/report/ar_demo.yaml",
+  "overrides": []
+ },
+ "commit": "8da0715",
+ "video": "ar_demo_change_highlight.mp4",
+ "pairs": [
+  {
+   "pair": "pair_0085",
+   "layout": 32,
+   "style": 60,
+   "frame_now": 0,
+   "frame_last_time": 0,
+   "walk_frames_now": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "view_score_pixels": 419,
+   "marks_drawn": [
+    "stack_1_island_group_1_1_slidejoint",
+    "obj_00",
+    "dishwasher_1_main_group_1_door_joint"
+   ],
+   "still": "ar_demo_1_drawer_moved.png",
+   "values": [
+    {
+     "pair": "pair_0085",
+     "kind": "articulation",
+     "target": "stack_1_island_group_1_1_slidejoint",
+     "title": "抽屉",
+     "drawn": "上次：关着 → 现在：拉开 29 cm",
+     "value_unrounded": 29.0933,
+     "joint": "prismatic",
+     "unit": "m",
+     "theta_closed": 0.0,
+     "theta_before": 0.0,
+     "theta_after": -0.290933
+    },
+    {
+     "pair": "pair_0085",
+     "kind": "rigid_move",
+     "target": "obj_00",
+     "title": "挪了位置：调料瓶",
+     "drawn": "离上次的位置约 4.0 m",
+     "value_unrounded": 4.0005,
+     "unit": "m",
+     "distance_m": 4.000521
+    },
+    {
+     "pair": "pair_0085",
+     "kind": "static_open",
+     "target": "dishwasher_1_main_group_1_door_joint",
+     "title": "洗碗机门",
+     "drawn": "开着，但和上次一样",
+     "value_unrounded": 27.8918,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 0.486804,
+     "theta_after": 0.486804
+    }
+   ]
+  },
+  {
+   "pair": "pair_0092",
+   "layout": 45,
+   "style": 42,
+   "frame_now": 78,
+   "frame_last_time": 78,
+   "walk_frames_now": [
+    74,
+    75,
+    76,
+    77
+   ],
+   "view_score_pixels": 332,
+   "marks_drawn": [
+    "stack_3_right_group_1_1_leftdoorhinge",
+    "obj_05",
+    "stove_right_group_1_door_joint"
+   ],
+   "still": "ar_demo_2_door_added.png",
+   "values": [
+    {
+     "pair": "pair_0092",
+     "kind": "articulation",
+     "target": "stack_3_right_group_1_1_leftdoorhinge",
+     "title": "柜门",
+     "drawn": "上次：关着 → 现在：打开 68 度",
+     "value_unrounded": 67.5111,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 0.0,
+     "theta_after": -1.178291
+    },
+    {
+     "pair": "pair_0092",
+     "kind": "static_open",
+     "target": "stove_right_group_1_door_joint",
+     "title": "烤箱门",
+     "drawn": "开着，但和上次一样",
+     "value_unrounded": 88.0187,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 1.536216,
+     "theta_after": 1.536216
+    }
+   ]
+  },
+  {
+   "pair": "pair_0061",
+   "layout": 17,
+   "style": 26,
+   "frame_now": 22,
+   "frame_last_time": 22,
+   "walk_frames_now": [
+    18,
+    19,
+    20,
+    21
+   ],
+   "view_score_pixels": 262,
+   "marks_drawn": [
+    "stack_2_main_group_1_3_slidejoint",
+    "obj_00",
+    "oven_left_group_1_door_joint"
+   ],
+   "still": "ar_demo_3_drawer_added.png",
+   "values": [
+    {
+     "pair": "pair_0061",
+     "kind": "articulation",
+     "target": "stack_2_main_group_1_3_slidejoint",
+     "title": "抽屉",
+     "drawn": "上次：关着 → 现在：拉开 37 cm",
+     "value_unrounded": 36.694,
+     "joint": "prismatic",
+     "unit": "m",
+     "theta_closed": 0.0,
+     "theta_before": 0.0,
+     "theta_after": -0.36694
+    },
+    {
+     "pair": "pair_0061",
+     "kind": "static_open",
+     "target": "oven_left_group_1_door_joint",
+     "title": "烤箱门",
+     "drawn": "开着，但和上次一样",
+     "value_unrounded": 48.5979,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 0.848194,
+     "theta_after": 0.848194
+    }
+   ]
+  },
+  {
+   "pair": "pair_0023",
+   "layout": 48,
+   "style": 20,
+   "frame_now": 88,
+   "frame_last_time": 88,
+   "walk_frames_now": [
+    84,
+    85,
+    86,
+    87
+   ],
+   "view_score_pixels": 106,
+   "marks_drawn": [
+    "hingecabinet_2_right_group_1_rightdoorhinge",
+    "obj_05",
+    "stack_04_right_group_1_1_doorhinge"
+   ],
+   "still": "ar_demo_4_door_removed.png",
+   "values": [
+    {
+     "pair": "pair_0023",
+     "kind": "articulation",
+     "target": "hingecabinet_2_right_group_1_rightdoorhinge",
+     "title": "柜门",
+     "drawn": "上次：关着 → 现在：打开 64 度",
+     "value_unrounded": 63.9725,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 0.0,
+     "theta_after": 1.11653
+    },
+    {
+     "pair": "pair_0023",
+     "kind": "static_open",
+     "target": "stack_04_right_group_1_1_doorhinge",
+     "title": "柜门",
+     "drawn": "开着，但和上次一样",
+     "value_unrounded": 66.2347,
+     "joint": "revolute",
+     "unit": "rad",
+     "theta_closed": 0.0,
+     "theta_before": 1.156014,
+     "theta_after": 1.156014
+    }
+   ]
+  }
+ ]
+}
