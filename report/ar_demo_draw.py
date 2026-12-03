@@ -86,13 +86,24 @@ def carry_over(frame_0: Frame, mask_0: np.ndarray, instance: int, frame_1: Frame
     return image, seen
 
 
-def surface_anchor(frame: Frame, mask: np.ndarray, instance: int) -> np.ndarray | None:
-    """Median world point of the instance's visible surface (from the frame's depth)."""
-    rows, cols = np.nonzero(mask == instance)
+def surface_anchor(frame: Frame, mask: np.ndarray, part: dict, far_share: float) -> np.ndarray | None:
+    """Where the arrow of a changed part ends, on its visible surface (from the frame's depth): the median point; for a
+    door, the median of the points at least `far_share` of the farthest point's distance from the hinge axis (its
+    free edge, so that the arc is as long as the door is wide)."""
+    rows, cols = np.nonzero(mask == part["id"])
     if len(rows) == 0:
         return None
     points, valid = backproject_pixels(frame, np.stack([cols, rows], axis=1).astype(float))
-    return np.median(points[valid], axis=0) if valid.any() else None
+    points = points[valid]
+    if len(points) == 0:
+        return None
+    if part["joint_type"] == "revolute":
+        v = part["visits"][1]
+        axis = np.asarray(v["axis_world"], dtype=float) / np.linalg.norm(v["axis_world"])
+        offset = points - np.asarray(v["pivot_world"], dtype=float)
+        radius = np.linalg.norm(offset - np.outer(offset @ axis, axis), axis=1)
+        points = points[radius >= far_share * radius.max()]
+    return np.median(points, axis=0)
 
 
 def aabb_centre(item: dict, visit: int) -> np.ndarray:
@@ -129,6 +140,24 @@ def ramp(t: float, start: float, length: float) -> float:
     return float(np.clip((t - start) / length, 0.0, 1.0)) if length > 0 else float(t >= start)
 
 
+def joint_arrow(image_bgr: np.ndarray, pair: S.Pair, mark: S.Mark, view: tuple, painter: Painter,
+                grow: float) -> tuple[float, float] | None:
+    """Arrow of a changed door or drawer from where its surface was (theta before) to where it is (theta after), drawn
+    up to the share `grow` of its length; returns where it ends in pixels (the tag's anchor) or None."""
+    (frame, mask), st = view, painter.config["style"]
+    part = pair.part(mark.key)
+    tip = surface_anchor(frame, mask, part, st["far_share"])
+    if tip is None:
+        return None
+    change = next(c for c in pair.meta["changes"] if c["target"] == mark.key)
+    path = S.motion_path(tip, part, change["before"]["theta"], change["after"]["theta"], st["arc_steps"])
+    if grow > 0:
+        draw_polyline_arrow(image_bgr, frame, path[: max(2, int(round(grow * len(path))))], painter.colour(mark.kind),
+                            st["line_px"])
+    uv, z, _ = project(path[-1:], frame)
+    return (float(uv[0, 0]), float(uv[0, 1])) if z[0] > NEAR_M else None
+
+
 def now_panel(pair: S.Pair, found: list[S.Mark], views: tuple, painter: Painter,
               reveal: float) -> tuple[np.ndarray, list[str]]:
     """The "now" frame with every mark seen in it, and the keys of the marks that got a tag; `reveal`: seconds since
@@ -159,17 +188,8 @@ def now_panel(pair: S.Pair, found: list[S.Mark], views: tuple, painter: Painter,
             blocked.append(box_of(own))
             anchor = top_centre(own)
             grow = ramp(reveal, st["arrow_start_s"], st["arrow_s"])
-            if mark.kind == "articulation" and grow > 0:
-                part = pair.part(mark.key)
-                tip = surface_anchor(frame_1, mask_1, mark.instance)
-                if tip is not None:
-                    change = next(c for c in pair.meta["changes"] if c["target"] == mark.key)
-                    path = S.motion_path(tip, part, change["before"]["theta"], change["after"]["theta"], st["arc_steps"])
-                    path = path[: max(2, int(round(grow * len(path))))]
-                    draw_polyline_arrow(image, frame_1, path, colour, st["line_px"])
-                    uv, z, _ = project(path[-1:], frame_1)
-                    if z[0] > NEAR_M:
-                        anchor = (float(uv[0, 0]), float(uv[0, 1]))
+            if mark.kind == "articulation":
+                anchor = joint_arrow(image, pair, mark, (frame_1, mask_1), painter, grow) or anchor
             elif mark.kind == "rigid_move" and grow > 0:
                 obj = pair.item(mark.instance)
                 path = np.linspace(aabb_centre(obj, 0), aabb_centre(obj, 1), st["arc_steps"])

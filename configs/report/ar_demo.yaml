@@ -9,7 +9,7 @@
 # part ajar in both visits seen together) by looking at their stills: two drawers and two doors, an object moved, two
 # added and one removed, each view with its marks well inside the frame.
 
-name: ar_demo_v1
+name: ar_demo_v2         # v1 (first render, same day): door arrows from the door's middle, long cross-fades
 outputs: runs/report_media
 data: runs/stage1/robocasa_revisits_v2
 out_dir: report/assets/ar_demo
@@ -31,7 +31,8 @@ timing:
   card_s: 3.0             # title card
   walk_frames: 4          # "now" frames walked through before the view (no marks yet; the ones after it, walked
                           # backwards, when the view is among the first frames)
-  walk_step_s: 0.3        # cross-fade between walked frames
+  walk_step_s: 0.3        # time per walked frame
+  walk_fade: 0.35         # share of it spent cross-fading from the previous frame
   hold_s: 4.5             # the view with its marks appearing, then complete
   reveal_done_s: 2.4      # all marks complete by then (must cover arrow and tag times below)
 
@@ -52,6 +53,7 @@ style:
   dash_px: 9
   line_px: 5
   arc_steps: 24
+  far_share: 0.8          # a door's arrow ends on its free edge: points at least this share of the farthest from the hinge
   fade_s: 0.4             # outlines fade in
   arrow_start_s: 0.3
   arrow_s: 1.0            # arrow grows from where the part was to where it is

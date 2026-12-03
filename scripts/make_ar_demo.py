@@ -104,9 +104,10 @@ def render_pair(pair: S.Pair, config: dict, writer, out_dir: Path, still: str | 
               for f in walk + [frame_1]]  # walking up to the view, no marks yet
     for _ in range(steps):
         writer.send(images[0].astype(np.uint8))
-    for a_image, b_image in zip(images, images[1:]):  # cross-fade: the frames are 0.1 to 0.4 m apart
+    fade = max(1, int(round(timing["walk_fade"] * steps)))
+    for a_image, b_image in zip(images, images[1:]):  # short cross-fade, then hold: the frames are 0.1 to 0.4 m apart
         for k in range(steps):
-            a = (k + 1) / steps
+            a = min(1.0, (k + 1) / fade)
             writer.send(((1 - a) * a_image + a * b_image).astype(np.uint8))
     done = timing["reveal_done_s"]
     for k in range(int(round(timing["hold_s"] * fps))):
