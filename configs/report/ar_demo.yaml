@@ -1,0 +1,163 @@
+# AR demo clip 1 (issue AFFO-37, 2026-12-03): change highlight on stage-1a RoboCasa pairs, for the proposal meeting.
+# ILLUSTRATION ONLY: every mark comes from the simulator's truth (meta.json, masks, depth), not from a method; every
+# frame carries the badge below. CPU only; reads the finished stage-1a run, downloads nothing.
+#
+#   python scripts/make_ar_demo.py --config configs/report/ar_demo.yaml
+#   python scripts/make_ar_demo.py --config configs/report/ar_demo.yaml --list-candidates   # pairs that qualify
+#
+# The pairs were picked from --list-candidates (each has a door or drawer opened from closed, an object change and a
+# part ajar in both visits seen together) by looking at their stills: two drawers and two doors, an object moved, two
+# added and one removed, each view with its marks well inside the frame.
+
+name: ar_demo_v1
+outputs: runs/report_media
+data: runs/stage1/robocasa_revisits_v2
+out_dir: report/assets/ar_demo
+video: ar_demo_change_highlight.mp4
+pairs: [pair_0085, pair_0092, pair_0061, pair_0023]
+stills:
+  pair_0085: ar_demo_1_drawer_moved.png
+  pair_0092: ar_demo_2_door_added.png
+  pair_0061: ar_demo_3_drawer_added.png
+  pair_0023: ar_demo_4_door_removed.png
+
+view:
+  metres_per_rad: 0.5     # nearest "last time" frame: camera distance + 0.5 m per radian of rotation
+  max_ajar: 1             # parts ajar in both visits drawn per pair (the one the view was chosen for)
+  margin_px: 60           # view choice counts only pixels at least this far from the frame's border
+
+timing:
+  fps: 24
+  card_s: 3.0             # title card
+  walk_frames: 4          # "now" frames walked through before the view (no marks yet; the ones after it, walked
+                          # backwards, when the view is among the first frames)
+  walk_step_s: 0.3        # cross-fade between walked frames
+  hold_s: 4.5             # the view with its marks appearing, then complete
+  reveal_done_s: 2.4      # all marks complete by then (must cover arrow and tag times below)
+
+style:
+  colours:                # RGB, Okabe-Ito (colour-blind safe) as in the week-2 videos; grey for "unchanged"
+    articulation: [230, 159, 0]
+    addition: [0, 190, 140]
+    removal: [204, 121, 167]
+    rigid_move: [86, 180, 233]
+    static_open: [175, 175, 175]
+  alpha: 0.45             # fill of a highlighted part or object
+  static_alpha_scale: 0.6 # the grey "unchanged" fill is lighter
+  ghost_alpha: 0.55       # a removed or moved object's image from last time
+  grow_px: 2
+  min_pixels: 150         # drawn when at least this many pixels are visible (stage-1a visibility rule)
+  depth_tol_m: 0.03       # carried-over pixels hidden behind a nearer surface of the now frame
+  close_px: 5             # fills the holes of a carried-over image
+  dash_px: 9
+  line_px: 5
+  arc_steps: 24
+  fade_s: 0.4             # outlines fade in
+  arrow_start_s: 0.3
+  arrow_s: 1.0            # arrow grows from where the part was to where it is
+  tag_start_s: 0.9
+  tag_step_s: 0.35        # tags appear one after another
+  tag_title_px: 19
+  tag_px: 17
+  reserved_box: [0, 0, 250, 50]  # top-left of the "now" panel (its chip): tags avoid it
+
+layout:
+  width: 1280
+  height: 720
+  header_px: 62
+  gutter_px: 8
+  background: [22, 24, 28]
+  title_px: 26
+  sub_px: 15
+  chip_px: 17
+  legend_px: 16
+  summary_px: 18
+  badge_px: 17
+  badge_fill: [240, 228, 66]
+  card_title_px: 40
+  card_px: 22
+
+font:                     # Noto Sans CJK (Simplified Chinese face), installed on the server
+  regular: [/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc]
+  bold: [/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc, /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc]
+  face: SC
+
+text:
+  badge: "效果示意：仿真真值，不是方法输出"
+  header: "AR 助手：再次走进同一个厨房，哪里变了？"
+  sub: "仿真厨房 {pair}（RoboCasa）· 现在第 {frame} 帧 · 上次第 {frame0} 帧"
+  before_panel: "上次来"
+  now_panel: "现在（AR 眼镜里看到的）"
+  footnote: "左右两张是两次来访中相机位置最接近的两帧。所有标注和数值都取自仿真记录，用来示意 AR 里的样子。"
+  summary:                # the view's changes in words under the panels
+    articulation: "{title}　{detail}"
+    static_open: "{title}　{detail}"
+    addition: "{title}"
+    removal: "{title}"
+    rigid_move: "{title}　{detail}"
+  opened: "上次：关着 → 现在：{verb}{amount}"
+  closed: "上次：开着 {amount} → 现在：关上了"
+  changed: "上次：开 {before} → 现在：开 {after}"
+  verbs: {prismatic: "拉开 ", revolute: "打开 "}
+  units: {prismatic: "{:.0f} cm", revolute: "{:.0f} 度", move: "{:.1f} m"}
+  titles: {addition: "新出现：{name}", removal: "不见了：{name}", rigid_move: "挪了位置：{name}"}
+  addition: "上次这里没有"
+  removal: "半透明的是上次看到的样子"
+  rigid_move: "离上次的位置约 {amount}"
+  static_open: "开着，但和上次一样"
+  legend:
+    articulation: "门 / 抽屉被动过"
+    addition: "新出现"
+    removal: "不见了"
+    rigid_move: "挪了位置"
+    static_open: "开着但没变"
+  card_title: ["AR 助手的“场景记忆”", "再次来到同一个厨房，它告诉你哪里变了"]
+  card_lines:
+    - "橙色：门或抽屉被动过，箭头从上次的位置指到现在的位置"
+    - "绿色 / 粉色 / 蓝色：东西新出现、不见了、挪了位置"
+    - "灰色：开着，但和上次一样（开着不等于被动过）"
+
+names:
+  parts:                  # [fixture type][joint type] -> name of the moving part
+    default: {revolute: 柜门, prismatic: 抽屉}
+    Drawer: {prismatic: 抽屉}
+    HingeCabinet: {revolute: 柜门}
+    SingleCabinet: {revolute: 柜门}
+    Microwave: {revolute: 微波炉门}
+    Oven: {revolute: 烤箱门}
+    Stove: {revolute: 烤箱门}
+    ToasterOven: {revolute: 小烤箱门}
+    Dishwasher: {revolute: 洗碗机门}
+    FridgeBottomFreezer: {revolute: 冰箱门, prismatic: 冷冻抽屉}
+    FridgeFrenchDoor: {revolute: 冰箱门, prismatic: 冷冻抽屉}
+    FridgeSideBySide: {revolute: 冰箱门, prismatic: 冰箱抽屉}
+  objects:                # RoboCasa object category -> name shown (others: the category with spaces)
+    apple: 苹果
+    avocado: 牛油果
+    banana: 香蕉
+    bar: 能量棒
+    beer: 啤酒
+    bottled_water: 瓶装水
+    bowl: 碗
+    boxed_drink: 盒装饮料
+    bread: 面包
+    can: 罐头
+    carrot: 胡萝卜
+    cinnamon: 肉桂
+    coffee_cup: 咖啡杯
+    cucumber: 黄瓜
+    cup: 杯子
+    egg: 鸡蛋
+    ice_cube: 冰块
+    ketchup: 番茄酱
+    lemon: 柠檬
+    mayonnaise: 蛋黄酱
+    milk: 牛奶
+    mug: 马克杯
+    onion: 洋葱
+    orange: 橙子
+    potato: 土豆
+    shaker: 调料瓶
+    tomato: 西红柿
+    wine: 葡萄酒
+    yogurt: 酸奶
