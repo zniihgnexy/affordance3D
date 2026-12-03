@@ -1,4 +1,5 @@
-"""AR demo clip 1 (issue AFFO-37): change highlight on stage-1a RoboCasa pairs, for a proposal meeting.
+"""AR demo (issue AFFO-37) on stage-1a RoboCasa pairs, for a proposal meeting: clip 1 change highlight, clip 2
+see-through memory (configs/report/ar_demo_xray.yaml, `clip: xray`; report/ar_demo_xray.py).
 
 Illustration only: every mark is drawn from the simulator's truth, and every frame says so in its corner. Per pair, the
 "last time" view (first visit) and the "now" view (second visit, the frame whose camera pose is nearest) side by side;
@@ -7,6 +8,7 @@ or moved, and a door or drawer that is open in both visits and unchanged (grey).
 report/ar_demo_scene.py, report/ar_demo_draw.py. CPU only; reads a finished stage-1a run, downloads nothing.
 
     python scripts/make_ar_demo.py --config configs/report/ar_demo.yaml [--list-candidates]
+    python scripts/make_ar_demo.py --config configs/report/ar_demo_xray.yaml
 
 Writes into the config's `out_dir` (tracked in git): the MP4, one PNG still per pair in `stills`, and values.json (pairs,
 frames, every drawn value next to meta.json's thetas); in <outputs>/<name>/ the resolved config and the stages log.
@@ -31,6 +33,7 @@ with contextlib.redirect_stdout(io.StringIO()):
 from affordance3d.experiment import git_commit, load_config, log_stage, run_folder  # noqa: E402
 from report import ar_demo_draw as D  # noqa: E402
 from report import ar_demo_scene as S  # noqa: E402
+from report import ar_demo_xray as X  # noqa: E402
 from report.week2_media import video_writer  # noqa: E402
 
 
@@ -89,7 +92,25 @@ def value_rows(pair: S.Pair, shown: list[S.Mark], tagged: list[str], config: dic
     return rows
 
 
+def write_sequence(writer, slide_at, frame_1: int, walk: list[int], full: np.ndarray, timing: dict) -> None:
+    """Walk up to the view through `walk` (no marks; short cross-fades), then the marks appear and stay.
+    slide_at(frame, reveal) -> slide image; `full` is the complete slide of the view."""
+    fps, steps = timing["fps"], max(1, int(round(timing["walk_step_s"] * timing["fps"])))
+    images = [slide_at(f, -1.0).astype(np.float32) for f in walk + [frame_1]]
+    for _ in range(steps):
+        writer.send(images[0].astype(np.uint8))
+    fade = max(1, int(round(timing["walk_fade"] * steps)))
+    for a_image, b_image in zip(images, images[1:]):  # short cross-fade, then hold: the frames are 0.1 to 0.4 m apart
+        for k in range(steps):
+            a = min(1.0, (k + 1) / fade)
+            writer.send(((1 - a) * a_image + a * b_image).astype(np.uint8))
+    for k in range(int(round(timing["hold_s"] * fps))):
+        t = k / fps
+        writer.send(full if t >= timing["reveal_done_s"] else slide_at(frame_1, t))
+
+
 def render_pair(pair: S.Pair, config: dict, writer, out_dir: Path, still: str | None) -> dict:
+    """Clip 1: change highlight on one pair."""
     view, timing = config["view"], config["timing"]
     found = S.marks(pair, config)
     frame_1, triple, score = S.choose_view(pair, found, view["metres_per_rad"], view["margin_px"])
@@ -98,24 +119,45 @@ def render_pair(pair: S.Pair, config: dict, writer, out_dir: Path, still: str | 
     full, tagged, frame_0 = compose(pair, shown, frame_1, painter, 1e3, view["metres_per_rad"])  # fixes the tag places
     if still:
         Image.fromarray(full).save(out_dir / still)
-    fps, steps = timing["fps"], max(1, int(round(timing["walk_step_s"] * timing["fps"])))
     walk = S.walk_frames(frame_1, timing["walk_frames"], len(pair.visits[1].poses))
-    images = [compose(pair, shown, f, painter, -1.0, view["metres_per_rad"])[0].astype(np.float32)
-              for f in walk + [frame_1]]  # walking up to the view, no marks yet
-    for _ in range(steps):
-        writer.send(images[0].astype(np.uint8))
-    fade = max(1, int(round(timing["walk_fade"] * steps)))
-    for a_image, b_image in zip(images, images[1:]):  # short cross-fade, then hold: the frames are 0.1 to 0.4 m apart
-        for k in range(steps):
-            a = min(1.0, (k + 1) / fade)
-            writer.send(((1 - a) * a_image + a * b_image).astype(np.uint8))
-    done = timing["reveal_done_s"]
-    for k in range(int(round(timing["hold_s"] * fps))):
-        t = k / fps
-        writer.send(full if t >= done else compose(pair, shown, frame_1, painter, t, view["metres_per_rad"])[0])
+    write_sequence(writer, lambda f, t: compose(pair, shown, f, painter, t, view["metres_per_rad"])[0], frame_1, walk,
+                   full, timing)
     return {"pair": pair.name, "layout": pair.meta["scene"]["layout"], "style": pair.meta["scene"]["style"],
             "frame_now": frame_1, "frame_last_time": frame_0, "walk_frames_now": walk, "view_score_pixels": score,
             "marks_drawn": tagged, "still": still, "values": value_rows(pair, shown, tagged, config)}
+
+
+def render_xray(pair: S.Pair, config: dict, writer, out_dir: Path, still: str | None) -> dict:
+    """Clip 2: see-through memory on one pair (its first door open last time and closed now)."""
+    view, timing, text, st = config["view"], config["timing"], config["text"], config["style"]
+    door = X.doors(pair, config["xray"]["min_open"])[0]
+    frame_1, coverage = X.choose_xray_view(pair, door, config)
+    v0, v1 = pair.visits
+    frame_0 = S.nearest_pose(v0.poses, v1.poses[frame_1], view["metres_per_rad"])
+    views = (v0.frame(frame_0), v1.frame(frame_1))
+    ids = X.behind(*views[0], *views[1], door["id"], st["depth_tol_m"], st["close_px"])[2]
+    mark = X.xray_mark(pair, door, X.contents(pair, ids, st["min_pixels"], config["names"]["objects"]), config)
+    painter = D.Painter(config)
+
+    def slide_at(f: int, reveal: float) -> np.ndarray:
+        f0 = S.nearest_pose(v0.poses, v1.poses[f], view["metres_per_rad"])
+        pair_views = (v0.frame(f0), v1.frame(f))
+        now, tagged = X.xray_panel(pair, mark, pair_views, painter, reveal)
+        before = D.before_panel([mark], pair_views[0], painter, reveal)
+        entries = [("xray", text["summary"]["xray"].format(title=mark.title, detail=mark.detail))] if tagged else []
+        sub = text["sub"].format(pair=pair.name, frame=f, frame0=f0)
+        return D.slide(before, now, text["header"], sub, painter, entries)
+
+    full = slide_at(frame_1, 1e3)
+    if still:
+        Image.fromarray(full).save(out_dir / still)
+    walk = S.walk_frames(frame_1, timing["walk_frames"], len(v1.poses))
+    write_sequence(writer, slide_at, frame_1, walk, full, timing)
+    part = door["visits"]
+    return {"pair": pair.name, "frame_now": frame_1, "frame_last_time": frame_0, "walk_frames_now": walk,
+            "carried_over_pixels": coverage, "door": door["name"], "open_fraction_before": part[0]["open_fraction"],
+            "theta_before": part[0]["theta"], "theta_after": part[1]["theta"], "title": mark.title,
+            "drawn": mark.detail, "still": still}
 
 
 def main() -> None:
@@ -139,15 +181,18 @@ def main() -> None:
     card = D.title_card(painter)
     for _ in range(int(round(timing["card_s"] * timing["fps"]))):
         writer.send(card)
-    pairs = [render_pair(S.load_pair(pairs_dir / name), config, writer, out_dir, config["stills"].get(name))
+    render = render_xray if config.get("clip") == "xray" else render_pair
+    pairs = [render(S.load_pair(pairs_dir / name), config, writer, out_dir, config["stills"].get(name))
              for name in config["pairs"]]
     writer.close()
     record = {"illustration": config["text"]["badge"], "data": config["data"], "config": config["_source"],
               "commit": git_commit(REPO_ROOT), "video": config["video"], "pairs": pairs}
-    for path in (out_dir / "values.json", folder / "values.json"):
+    values = "values_xray.json" if config.get("clip") == "xray" else "values.json"
+    for path in (out_dir / values, folder / values):
         path.write_text(json.dumps(record, indent=1, ensure_ascii=False))
-    for row in (r for p in pairs for r in p["values"]):
-        print(row["pair"], row["target"], row.get("theta_before", ""), row.get("theta_after", ""), row["drawn"], sep="\t")
+    for row in (r for p in pairs for r in p.get("values", [p])):
+        print(row["pair"], row.get("target", row.get("door")), row.get("theta_before", ""), row.get("theta_after", ""),
+              row["drawn"], sep="\t")
     print("video", out_dir / config["video"], round((out_dir / config["video"]).stat().st_size / 1e6, 2), "MB")
 
 

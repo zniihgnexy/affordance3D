@@ -1,0 +1,156 @@
+# AR demo clip 2 (issue AFFO-37, 2026-12-03, optional): see-through memory, for the proposal meeting. A door that was
+# open last time and is closed now; on the closed door, what the first visit saw behind it (carried over with its
+# depth), and the objects seen in there named. ILLUSTRATION ONLY: from the simulator's truth (masks, depth, poses),
+# not a method; every frame says so. CPU only; reads the stage-1a run, downloads nothing.
+#
+#   python scripts/make_ar_demo.py --config configs/report/ar_demo_xray.yaml
+#
+# Same drawing settings as clip 1 (configs/report/ar_demo.yaml); differs in clip, pairs, the xray section, texts.
+# Pairs: of the six doors open at least 40% last time, closed now and most seen in both visits, the two whose stills
+# showed the most of the inside (a cabinet's shelves, a fridge's drawers). No object was seen inside any of them
+# (stage 1a places objects on counters), which the tag says.
+
+name: ar_demo_xray_v1
+clip: xray
+outputs: runs/report_media
+data: runs/stage1/robocasa_revisits_v2
+out_dir: report/assets/ar_demo
+video: ar_demo_see_through.mp4
+pairs: [pair_0079, pair_0020]
+stills:
+  pair_0079: ar_demo_5_see_through_cabinet.png
+  pair_0020: ar_demo_6_see_through_fridge.png
+
+xray:
+  min_open: 0.4           # the door was open at least this share of its range last time (and is closed now)
+  candidates: 8           # frames tried (most door pixels in both visits); the one with most carried over wins
+  alpha: 0.8              # opacity of what was behind the door, laid over it
+
+view:
+  metres_per_rad: 0.5     # nearest "last time" frame: camera distance + 0.5 m per radian of rotation
+  max_ajar: 1             # parts ajar in both visits drawn per pair (the one the view was chosen for)
+  margin_px: 60           # view choice counts only pixels at least this far from the frame's border
+
+timing:
+  fps: 24
+  card_s: 3.0             # title card
+  walk_frames: 4          # "now" frames walked through before the view (no marks yet; the ones after it, walked
+                          # backwards, when the view is among the first frames)
+  walk_step_s: 0.3        # time per walked frame
+  walk_fade: 0.35         # share of it spent cross-fading from the previous frame
+  hold_s: 4.5             # the view with its marks appearing, then complete
+  reveal_done_s: 2.4      # all marks complete by then (must cover arrow and tag times below)
+
+style:
+  colours:                # RGB, Okabe-Ito (colour-blind safe) as in the week-2 videos; grey for "unchanged"
+    articulation: [230, 159, 0]
+    addition: [0, 190, 140]
+    removal: [204, 121, 167]
+    rigid_move: [86, 180, 233]
+    static_open: [175, 175, 175]
+    xray: [86, 180, 233]
+  alpha: 0.45             # fill of a highlighted part or object
+  static_alpha_scale: 0.6 # the grey "unchanged" fill is lighter
+  ghost_alpha: 0.55       # a removed or moved object's image from last time
+  grow_px: 2
+  min_pixels: 150         # drawn when at least this many pixels are visible (stage-1a visibility rule)
+  depth_tol_m: 0.03       # carried-over pixels hidden behind a nearer surface of the now frame
+  close_px: 5             # fills the holes of a carried-over image
+  dash_px: 9
+  line_px: 5
+  arc_steps: 24
+  far_share: 0.8          # a door's arrow ends on its free edge: points at least this share of the farthest from the hinge
+  fade_s: 0.4             # outlines fade in
+  arrow_start_s: 0.3
+  arrow_s: 1.0            # arrow grows from where the part was to where it is
+  tag_start_s: 0.9
+  tag_step_s: 0.35        # tags appear one after another
+  tag_title_px: 19
+  tag_px: 17
+  reserved_box: [0, 0, 250, 50]  # top-left of the "now" panel (its chip): tags avoid it
+
+layout:
+  width: 1280
+  height: 720
+  header_px: 62
+  gutter_px: 8
+  background: [22, 24, 28]
+  title_px: 26
+  sub_px: 15
+  chip_px: 17
+  legend_px: 16
+  summary_px: 18
+  badge_px: 17
+  badge_fill: [240, 228, 66]
+  card_title_px: 40
+  card_px: 22
+
+font:                     # Noto Sans CJK (Simplified Chinese face), installed on the server
+  regular: [/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc]
+  bold: [/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc, /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc]
+  face: SC
+
+text:
+  badge: "效果示意：仿真真值，不是方法输出"
+  header: "AR 助手：透视记忆——门关着，也知道里面是什么样"
+  sub: "仿真厨房 {pair}（RoboCasa）· 现在第 {frame} 帧 · 上次第 {frame0} 帧"
+  before_panel: "上次来（门开着）"
+  now_panel: "现在（AR 眼镜里看到的）"
+  footnote: "门上半透明的画面是上次门开着时看到的里面（按深度换到现在的视角）。全部取自仿真记录。"
+  xray_title: "透视记忆：{part}（现在关着）"
+  xray_inside: "记忆中里面有：{items}"
+  xray_empty: "记忆中里面：没看到放东西"
+  summary:
+    xray: "{title}　{detail}"
+  legend:
+    xray: "透视记忆：上次看到的里面"
+  card_title: ["AR 助手的“透视记忆”", "门关着，也能看到上次门开着时里面的样子"]
+  card_lines:
+    - "上次来时门开着，看到了里面"
+    - "这次门关着：把记住的画面叠在门上"
+  units: {prismatic: "{:.0f} cm", revolute: "{:.0f} 度", move: "{:.1f} m"}
+
+names:
+  parts:                  # [fixture type][joint type] -> name of the moving part
+    default: {revolute: 柜门, prismatic: 抽屉}
+    Drawer: {prismatic: 抽屉}
+    HingeCabinet: {revolute: 柜门}
+    SingleCabinet: {revolute: 柜门}
+    Microwave: {revolute: 微波炉门}
+    Oven: {revolute: 烤箱门}
+    Stove: {revolute: 烤箱门}
+    ToasterOven: {revolute: 小烤箱门}
+    Dishwasher: {revolute: 洗碗机门}
+    FridgeBottomFreezer: {revolute: 冰箱门, prismatic: 冷冻抽屉}
+    FridgeFrenchDoor: {revolute: 冰箱门, prismatic: 冷冻抽屉}
+    FridgeSideBySide: {revolute: 冰箱门, prismatic: 冰箱抽屉}
+  objects:                # RoboCasa object category -> name shown (others: the category with spaces)
+    apple: 苹果
+    avocado: 牛油果
+    banana: 香蕉
+    bar: 能量棒
+    beer: 啤酒
+    bottled_water: 瓶装水
+    bowl: 碗
+    boxed_drink: 盒装饮料
+    bread: 面包
+    can: 罐头
+    carrot: 胡萝卜
+    cinnamon: 肉桂
+    coffee_cup: 咖啡杯
+    cucumber: 黄瓜
+    cup: 杯子
+    egg: 鸡蛋
+    ice_cube: 冰块
+    ketchup: 番茄酱
+    lemon: 柠檬
+    mayonnaise: 蛋黄酱
+    milk: 牛奶
+    mug: 马克杯
+    onion: 洋葱
+    orange: 橙子
+    potato: 土豆
+    shaker: 调料瓶
+    tomato: 西红柿
+    wine: 葡萄酒
+    yogurt: 酸奶

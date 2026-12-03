@@ -268,10 +268,10 @@ def legend(draw: ImageDraw.ImageDraw, y: int, painter: Painter) -> None:
     lay, text = painter.config["layout"], painter.config["text"]
     f = painter.font(lay["legend_px"])
     x = 16
-    for kind in ("articulation", "addition", "removal", "rigid_move", "static_open"):
+    for kind, words in text["legend"].items():
         draw.rounded_rectangle([x, y + 3, x + 18, y + 21], radius=4, fill=painter.colour(kind))
-        draw.text((x + 26, y), text["legend"][kind], font=f, fill=(235, 235, 235))
-        x += 26 + int(draw.textlength(text["legend"][kind], font=f)) + 26
+        draw.text((x + 26, y), words, font=f, fill=(235, 235, 235))
+        x += 26 + int(draw.textlength(words, font=f)) + 26
 
 
 def summary(draw: ImageDraw.ImageDraw, entries: list[tuple[str, str]], xy: tuple[int, int], max_x: int,

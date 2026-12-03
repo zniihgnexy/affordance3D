@@ -10,6 +10,7 @@ from affordance3d.experiment import load_config
 from affordance3d.frames import Frame
 from report import ar_demo_draw as D
 from report import ar_demo_scene as S
+from report import ar_demo_xray as X
 from tests.conftest import TEST_HW, TEST_K, pose
 
 CONFIG = load_config(Path(__file__).resolve().parents[1] / "configs/report/ar_demo.yaml")
@@ -139,3 +140,27 @@ def test_ramp():
     assert D.ramp(-1.0, 0.0, 0.4) == 0.0
     assert D.ramp(0.2, 0.0, 0.4) == pytest.approx(0.5)
     assert D.ramp(9.0, 0.0, 0.4) == 1.0
+
+
+def test_behind_keeps_what_was_seen_behind_the_closed_door():
+    h, w = TEST_HW
+    door_now = np.zeros((h, w), int)
+    door_now[10:30, 10:40] = 5  # the closed door, 1 m away
+    wall = np.zeros((h, w, 3), np.uint8)
+    wall[...] = (10, 200, 30)
+    last_mask = np.zeros((h, w), int)
+    last_mask[20:25, 20:25] = 9  # an object in there last time
+    last = Frame(0, wall, np.full((h, w), 2.0, np.float32), TEST_K, pose())
+    now = Frame(1, np.zeros((h, w, 3), np.uint8), np.where(door_now == 5, 1.0, 2.0).astype(np.float32), TEST_K, pose())
+    image, seen, ids = X.behind(last, last_mask, now, door_now, 5, 0.03, 0)
+    assert (seen == (door_now == 5)).all()
+    assert (image[seen] == (10, 200, 30)).all()
+    assert (ids[20:25, 20:25] == 9).all() and (ids[~seen] == 0).all()
+
+
+def test_contents_names_the_objects_seen_inside():
+    pair = fake_pair(np.zeros((1, 4), int), np.zeros((1, 4), int), 1)
+    ids = np.zeros((20, 20), int)
+    ids[:10, :16] = 3  # 160 pixels of the mug (id 3; two parts come first)
+    assert X.contents(pair, ids, 150, CONFIG["names"]["objects"]) == ["马克杯"]
+    assert X.contents(pair, ids, 200, CONFIG["names"]["objects"]) == []
