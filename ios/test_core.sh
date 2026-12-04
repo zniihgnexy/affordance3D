@@ -13,4 +13,4 @@ extra=()
 if [[ "$developer_dir" == "/Library/Developer/CommandLineTools" && -d "$plugin_dir" ]]; then
   extra=(-Xswiftc -plugin-path -Xswiftc "$plugin_dir")
 fi
-swift test "${extra[@]}" "$@"
+swift test ${extra[@]+"${extra[@]}"} "$@"

@@ -68,7 +68,7 @@ final class OverlayScene {
         let texture = try TextureResource.generate(from: image, options: .init(semantic: .color))
         var material = UnlitMaterial()
         material.color = .init(tint: .white, texture: .init(texture))
-        material.blending = .transparent(opacity: .float(Self.seeThroughOpacity))
+        material.blending = .transparent(opacity: .init(scale: Self.seeThroughOpacity))
         let entity = ModelEntity(mesh: mesh, materials: [material])
         entity.isEnabled = false
         aFrame.addChild(entity)
