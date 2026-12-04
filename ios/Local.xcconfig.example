@@ -1,0 +1,5 @@
+// Copy to ios/Local.xcconfig (git-ignored) and fill in, or let ios/install_to_iphone.sh write it.
+// DEVELOPMENT_TEAM: the 10-character Team ID of your Apple ID's "Personal Team" (free account is enough).
+// BUNDLE_ID_PREFIX: anything unique to you, reversed-domain style; the app id becomes <prefix>.drawermemory.
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_PREFIX = org.example.yourname

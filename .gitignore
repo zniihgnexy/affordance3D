@@ -25,3 +25,11 @@ __pycache__/
 
 # MuJoCo writes its warnings here (the Mac AR demo, scripts/local/ar_sim.sh)
 MUJOCO_LOG.TXT
+
+# iPhone AR demo (ios/, issue AFFO-40): personal signing values, build output, SwiftPM and Xcode user state.
+# Office photos, recordings and ARWorldMaps stay on the phone and are never copied here.
+/ios/Local.xcconfig
+/ios/build
+/ios/DrawerMemoryCore/.build
+/ios/DrawerMemoryCore/.swiftpm
+xcuserdata/

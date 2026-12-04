@@ -1,0 +1,6 @@
+// Build settings of the DrawerMemory app (issue AFFO-40). Personal values (the signing team and a bundle prefix
+// of your own) live in ios/Local.xcconfig, which git ignores; ios/install_to_iphone.sh writes it on first use,
+// or copy ios/Local.xcconfig.example by hand.
+BUNDLE_ID_PREFIX = org.example.affordance3d
+DEVELOPMENT_TEAM =
+#include? "../Local.xcconfig"
