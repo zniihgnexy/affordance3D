@@ -42,18 +42,36 @@ public struct DrawerFront: Codable, Equatable {
                          left: xs.min()!, right: xs.max()!, bottom: ys.min()!, top: ys.max()!)
     }
 
-    /// Fallback when no corners were tapped: the marker square plus a margin on every side.
-    public static func aroundMarker(side: Double, margin: Double, up: Vec3, normal: Vec3 = Vec3(0, 1, 0)) -> DrawerFront? {
-        guard let axes = planeAxes(up: up, normal: normal) else { return nil }
-        let half = side / 2 + margin
+    /// Default front when the corners were not tapped: a rectangle of the given size centred on marker A
+    /// (the size comes from the app's settings, measured with a tape).
+    public static func centered(width: Double, height: Double, up: Vec3, normal: Vec3 = Vec3(0, 1, 0)) -> DrawerFront? {
+        guard width > 0, height > 0, let axes = planeAxes(up: up, normal: normal) else { return nil }
         return rectangle(axes: axes, normal: simd_normalize(normal), depth: 0,
-                         left: -half, right: half, bottom: -half, top: half)
+                         left: -width / 2, right: width / 2, bottom: -height / 2, top: height / 2)
     }
 
     private static func rectangle(axes: (right: Vec3, up: Vec3), normal: Vec3, depth: Double,
                                   left: Double, right: Double, bottom: Double, top: Double) -> DrawerFront {
         let point = { (x: Double, y: Double) in x * axes.right + y * axes.up + depth * normal }
         return DrawerFront(corners: [point(left, top), point(right, top), point(right, bottom), point(left, bottom)])
+    }
+
+    /// Whether a point of the front's plane (A's frame) lies on the front, grown by `margin` metres on every
+    /// side so that a tap from 1 to 1.5 m hits it easily.
+    public func contains(_ point: Vec3, margin: Double) -> Bool {
+        let bottomLeft = corners[3]
+        let across = corners[2] - bottomLeft
+        let upwards = corners[0] - bottomLeft
+        let x = simd_dot(point - bottomLeft, simd_normalize(across))
+        let y = simd_dot(point - bottomLeft, simd_normalize(upwards))
+        return x >= -margin && x <= width + margin && y >= -margin && y <= height + margin
+    }
+
+    /// Whether a tap's ray, given in A's frame, hits the front (grown by `margin`).
+    public func isHit(rayOrigin: Vec3, rayDirection: Vec3, margin: Double) -> Bool {
+        guard let point = RayPlane.intersect(origin: rayOrigin, direction: rayDirection, planePoint: center,
+                                             planeNormal: Vec3(0, 1, 0)) else { return false }
+        return contains(point, margin: margin)
     }
 
     /// The drawer's opening seen from above when it is pulled out by `depth` metres: the front's top edge and the

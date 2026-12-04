@@ -1,12 +1,11 @@
-import ARKit
 import DrawerMemoryCore
 import Foundation
 import UIKit
 
-/// The app's Documents folder: memory.json, the ARWorldMap and the two snapshot pictures. Nothing leaves the phone.
+/// The app's Documents folder: memory.json and the two snapshot pictures. Nothing leaves the phone.
+/// There is no ARWorldMap: every measurement is in marker B's frame, so seeing B is enough to find the cabinet again.
 struct MemoryStore {
     static let memoryFile = "memory.json"
-    static let worldMapFile = "worldmap.arexperience"
     static let snapshotFile = "snapshot.jpg"
     static let interiorFile = "interior.png"
 
@@ -30,20 +29,6 @@ struct MemoryStore {
         try MemoryCodec.encode(memory).write(to: url(Self.memoryFile), options: .atomic)
     }
 
-    /// Image anchors are taken out of the map: the markers are found again live, and an old anchor for A would
-    /// sit where the drawer was when the map was saved.
-    func save(worldMap: ARWorldMap) throws {
-        worldMap.anchors = worldMap.anchors.filter { !($0 is ARImageAnchor) }
-        let data = try NSKeyedArchiver.archivedData(withRootObject: worldMap, requiringSecureCoding: true)
-        try data.write(to: url(Self.worldMapFile), options: .atomic)
-    }
-
-    func loadWorldMap() throws -> ARWorldMap? {
-        let file = url(Self.worldMapFile)
-        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        return try NSKeyedUnarchiver.unarchivedObject(ofClass: ARWorldMap.self, from: try Data(contentsOf: file))
-    }
-
     func write(_ data: Data, to file: String) throws {
         try data.write(to: url(file), options: .atomic)
     }
@@ -53,7 +38,7 @@ struct MemoryStore {
     }
 
     func clear() throws {
-        for file in [Self.memoryFile, Self.worldMapFile, Self.snapshotFile, Self.interiorFile] {
+        for file in [Self.memoryFile, Self.snapshotFile, Self.interiorFile] {
             let path = url(file).path
             if FileManager.default.fileExists(atPath: path) { try FileManager.default.removeItem(atPath: path) }
         }

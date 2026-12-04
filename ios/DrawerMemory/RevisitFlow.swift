@@ -2,63 +2,94 @@ import ARKit
 import DrawerMemoryCore
 import Foundation
 
-/// Second visit ("回来"): relocalise with the saved map, measure the drawer against the memory, draw the overlay.
+/// Second visit ("回来"): seeing marker B finds the cabinet again; the drawer is measured against the memory.
+/// Tapping the drawer cycles summary → history → history with see-through → summary.
 extension VisitController {
-    /// Loads memory.json, the inside picture and the world map; returns the map for the session (or nil).
-    func prepareRevisit() -> ARWorldMap? {
+    /// A tap within this distance of the drawer front (metres) counts as a tap on the drawer.
+    static let tapMargin = 0.05
+
+    func prepareRevisit() {
         do {
             guard let loaded = try store.loadMemory() else {
-                message = "还没有记忆：先做第 1 次来访"
-                return nil
+                hint = "还没有记忆：先做第 1 次来访"
+                return
             }
             memory = loaded
+            history = EventTracker(events: loaded.events)
             overlay.showFront(loaded.front)
             if let snapshot = loaded.snapshot, let image = store.image(snapshot.interiorFile) {
                 interiorImage = image
-                try applyPlacement(placement)
+                applyPlacement()
             }
-            let map = try store.loadWorldMap()
-            hasWorldMap = map != nil
-            return map
         } catch {
-            message = "记忆读不出来：\(error.localizedDescription)"
-            return nil
+            hint = "记忆读不出来：\(error.localizedDescription)"
         }
     }
 
-    func togglePlacement() {
-        let next: SeeThroughPlacement = placement == .top ? .front : .top
-        do {
-            try applyPlacement(next)
-            placement = next
-        } catch {
-            message = "透视画面换不了：\(error.localizedDescription)"
-        }
-    }
-
-    private func applyPlacement(_ newPlacement: SeeThroughPlacement) throws {
+    /// Builds the see-through picture where the settings say (top or front).
+    func applyPlacement() {
         guard let memory, let interiorImage,
-              let quad = RevisitOverlay.seeThroughQuadInA(memory: memory, placement: newPlacement) else { return }
-        try overlay.setSeeThrough(quadInA: quad, image: interiorImage)
+              let quad = RevisitOverlay.seeThroughQuadInA(memory: memory, placement: DemoSettings.placement) else {
+            return
+        }
+        do {
+            try overlay.setSeeThrough(quadInA: quad, image: interiorImage)
+        } catch {
+            hint = "透视画面做不出来：\(error.localizedDescription)"
+        }
+    }
+
+    func drawerTap(at point: CGPoint) {
+        guard let memory, let worldFromA = track.worldFromA,
+              let ray = tapRayInA(point, worldFromA: worldFromA),
+              memory.front.isHit(rayOrigin: ray.origin, rayDirection: ray.direction, margin: Self.tapMargin) else {
+            return
+        }
+        stage = stage.next
+        haptics.impactOccurred()
+        haptics.prepare()
+        overlay.flashFront()
     }
 
     func revisitFrame() {
-        guard let memory, let pose = track.poseAInB, let worldFromB = track.worldFromB else {
+        guard let memory else { return }
+        if track.isBTracked && !hasSeenCabinet { hasSeenCabinet = true }
+        guard let pose = track.poseAInB, let worldFromB = track.worldFromB else {
+            setIfChanged(\.hint, trackingProblem ?? (hasSeenCabinet ? "对准抽屉上的标记 A" : "正在找柜子（标记 B）…"))
             overlay.update(worldFromA: nil, worldFromB: nil, arrow: nil, up: Vec3(0, 1, 0), seeThroughVisible: false)
             setIfChanged(\.labels, [])
+            setIfChanged(\.card, nil)
             return
         }
+        setIfChanged(\.hint, trackingProblem ?? stage.hint)
         let raw = RevisitOverlay.rawOpening(memory: memory, poseAInB: pose)
-        if track.isATracked { filter = filter.updated(with: raw) }
-        let drawn = RevisitOverlay.make(memory: memory, poseAInB: pose, opening: filter.value ?? raw,
-                                        placement: placement)
-        overlay.update(worldFromA: worldFromB * pose, worldFromB: worldFromB, arrow: drawn.arrow, up: memory.upInB,
-                       seeThroughVisible: drawn.seeThroughQuadInB != nil && interiorImage != nil)
-        var next = [screenLabel(.state, drawn.label, pointInB: drawn.labelAnchorInB, worldFromB: worldFromB)]
-        if let anchor = drawn.insideLabelAnchorInB, let snapshot = memory.snapshot, interiorImage != nil {
-            next.append(screenLabel(.inside, DrawerText.insideLabel(seenAt: snapshot.takenAt), pointInB: anchor,
-                                    worldFromB: worldFromB))
+        if track.isATracked {
+            filter = filter.updated(with: raw)
+            history = history.observing(opening: filter.value ?? raw, at: Date())
         }
-        setIfChanged(\.labels, next.compactMap { $0 })
+        let opening = filter.value ?? raw
+        let drawn = RevisitOverlay.make(memory: memory, poseAInB: pose, opening: opening,
+                                        seeThroughOn: stage.isSeeThroughOn && interiorImage != nil,
+                                        placement: DemoSettings.placement)
+        overlay.update(worldFromA: worldFromB * pose, worldFromB: worldFromB, arrow: drawn.arrow, up: memory.upInB,
+                       seeThroughVisible: drawn.seeThroughQuadInB != nil)
+        let labelPoint = screenPoint(drawn.labelAnchorInB, worldFromB: worldFromB)
+        var next = labelPoint.map { [ScreenLabel(kind: .state, text: drawn.label, point: $0)] } ?? []
+        if let anchor = drawn.insideLabelAnchorInB, let snapshot = memory.snapshot,
+           let point = screenPoint(anchor, worldFromB: worldFromB) {
+            next.append(ScreenLabel(kind: .inside, text: DrawerText.insideLabel(seenAt: snapshot.takenAt), point: point))
+        }
+        setIfChanged(\.labels, next)
+        setIfChanged(\.card, historyCard(memory: memory, pose: pose, opening: opening, labelPoint: labelPoint,
+                                         worldFromB: worldFromB))
+    }
+
+    private func historyCard(memory: DrawerMemoryRecord, pose: Mat4, opening: Double, labelPoint: CGPoint?,
+                             worldFromB: Mat4) -> CardModel? {
+        guard stage.showsHistory, let labelPoint,
+              let edgePoint = screenPoint(Rigid.apply(pose, toPoint: memory.front.topCenter), worldFromB: worldFromB)
+        else { return nil }
+        return CardModel(rows: HistoryCard.rows(events: history.events, currentOpening: opening, now: Date()),
+                         footer: stage.historyFooter(opening: opening), labelPoint: labelPoint, edgePoint: edgePoint)
     }
 }

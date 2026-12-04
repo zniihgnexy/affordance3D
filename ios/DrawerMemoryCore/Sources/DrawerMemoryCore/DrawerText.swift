@@ -28,11 +28,21 @@ public enum DrawerText {
         SlideFit.isClosed(opening) ? "Drawer: closed" : "Drawer: open \(centimetres(opening)) cm"
     }
 
-    /// "Inside (seen 09:02)", with the snapshot time in the given time zone (the phone's by default).
-    public static func insideLabel(seenAt: Date, timeZone: TimeZone = .current) -> String {
+    /// "closed" or "opened 20 cm", for the history card.
+    public static func stateWord(_ opening: Double) -> String {
+        SlideFit.isClosed(opening) ? "closed" : "opened \(centimetres(opening)) cm"
+    }
+
+    /// "09:02" in the given time zone (the phone's by default).
+    public static func clock(_ date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let parts = calendar.dateComponents([.hour, .minute], from: seenAt)
-        return String(format: "Inside (seen %02d:%02d)", parts.hour ?? 0, parts.minute ?? 0)
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// "Inside (seen 09:02)", with the snapshot time.
+    public static func insideLabel(seenAt: Date, timeZone: TimeZone = .current) -> String {
+        "Inside (seen \(clock(seenAt, timeZone: timeZone)))"
     }
 }

@@ -74,14 +74,14 @@ struct MemoryAndOverlayTests {
         let now = Fixture.opened(0.23)
         let d = RevisitOverlay.rawOpening(memory: memory, poseAInB: now)
         #expect(Fixture.near(d, 0.23, 1e-12))
-        let overlay = RevisitOverlay.make(memory: memory, poseAInB: now, opening: d)
+        let overlay = RevisitOverlay.make(memory: memory, poseAInB: now, opening: d, seeThroughOn: true)
         #expect(overlay.changed)
         #expect(overlay.label == "Drawer: closed → opened 23 cm")
         let arrow = try #require(overlay.arrow)
         #expect(Fixture.near(arrow.to - arrow.from, 0.23 * Fixture.slideDirection, 1e-12))
         #expect(overlay.seeThroughQuadInB == nil)
         // The box and the label move with the drawer.
-        let closedOverlay = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0)
+        let closedOverlay = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0, seeThroughOn: false)
         let shift = overlay.labelAnchorInB - closedOverlay.labelAnchorInB
         #expect(Fixture.near(shift, 0.23 * Fixture.slideDirection, 1e-12))
         #expect(Fixture.near(overlay.frontCornersInB[0] - closedOverlay.frontCornersInB[0], shift, 1e-12))
@@ -92,7 +92,7 @@ struct MemoryAndOverlayTests {
     @Test("closed again: see-through quad sits inside the cabinet behind the front")
     func overlayWhenClosed() throws {
         let memory = Fixture.memory(remembered: 0)
-        let overlay = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0.004)
+        let overlay = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0.004, seeThroughOn: true)
         #expect(!overlay.changed && overlay.arrow == nil)
         let quad = try #require(overlay.seeThroughQuadInB)
         // Back edge 25 cm behind the front edge, against the slide direction.
@@ -101,15 +101,24 @@ struct MemoryAndOverlayTests {
         #expect(Fixture.near(back - frontEdge, -0.25 * Fixture.slideDirection, 1e-12))
         #expect(overlay.insideLabelAnchorInB != nil)
         // Front placement: the picture lies on the front, lifted towards the viewer.
-        let onFront = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0.004, placement: .front)
+        let onFront = RevisitOverlay.make(memory: memory, poseAInB: Fixture.closedA, opening: 0.004, seeThroughOn: true,
+                                          placement: .front)
         let frontQuad = try #require(onFront.seeThroughQuadInB)
         let lift = frontQuad[0] - onFront.frontCornersInB[0]
         #expect(Fixture.near(lift, RevisitOverlay.frontLift * Fixture.slideDirection, 1e-12))
     }
 
+    @Test("closed but see-through not switched on: no see-through")
+    func overlayClosedWithoutSeeThrough() {
+        let overlay = RevisitOverlay.make(memory: Fixture.memory(), poseAInB: Fixture.closedA, opening: 0,
+                                          seeThroughOn: false)
+        #expect(overlay.seeThroughQuadInB == nil && overlay.insideLabelAnchorInB == nil)
+    }
+
     @Test("no snapshot, no see-through")
     func overlayWithoutSnapshot() {
-        let overlay = RevisitOverlay.make(memory: Fixture.memory(snapshot: false), poseAInB: Fixture.closedA, opening: 0)
+        let overlay = RevisitOverlay.make(memory: Fixture.memory(snapshot: false), poseAInB: Fixture.closedA, opening: 0,
+                                          seeThroughOn: true)
         #expect(overlay.seeThroughQuadInB == nil && overlay.insideLabelAnchorInB == nil)
     }
 

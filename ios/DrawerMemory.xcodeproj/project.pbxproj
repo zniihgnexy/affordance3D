@@ -7,38 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		00BBBE10515EB27A58A9D997 /* MemoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E6BD5BF0C94E8A48C5A589 /* MemoryStore.swift */; };
-		3E9629757C88025DBDE35284 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 57213433BB3B90253AF68053 /* Assets.xcassets */; };
-		45987D6CDC4AE1B479C2661B /* VisitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70704BA2D556C4792016A67B /* VisitView.swift */; };
-		4D1AB058C1ADE94F14981CA6 /* RevisitFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08425FC48743DEE302869331 /* RevisitFlow.swift */; };
-		5AE9F6DA7366F22B854475AC /* DrawerMemoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F36312CEA6B00F76C8BFC08 /* DrawerMemoryApp.swift */; };
-		6928D529813782405A0B04CE /* RememberFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B55A08F639CF2350C332AF97 /* RememberFlow.swift */; };
-		6F1131FF3770BDA92D326F03 /* VisitController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F496A1944306B33513823DA /* VisitController.swift */; };
-		84B7183EC4C04001C7226C0D /* Imaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA8B932917B4A9513C8D6C02 /* Imaging.swift */; };
-		8F8C6F74DD93FE7F27F13AB3 /* OverlayScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD9CBC0441199A7A6965301 /* OverlayScene.swift */; };
 		9708D471AB6448D9CB310422 /* marker_B_15cm.png in Resources */ = {isa = PBXBuildFile; fileRef = B6F32D0C7BC5C364FDCB43CB /* marker_B_15cm.png */; };
 		DE50278628D39EF6D86B4DBA /* marker_A_10cm.png in Resources */ = {isa = PBXBuildFile; fileRef = F7DCE990AF89458BF875997B /* marker_A_10cm.png */; };
-		F93DEFAEC5D96891CA86873F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B7F40229D3527F19AFAC86D /* HomeView.swift */; };
 		FA14A3F966A04114F7E0B859 /* DrawerMemoryCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1586631182CBB79770157304 /* DrawerMemoryCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		08425FC48743DEE302869331 /* RevisitFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisitFlow.swift; sourceTree = "<group>"; };
 		3B9FC06CE60DB59391595EA2 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
-		57213433BB3B90253AF68053 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		5B7F40229D3527F19AFAC86D /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
-		70704BA2D556C4792016A67B /* VisitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitView.swift; sourceTree = "<group>"; };
-		7F36312CEA6B00F76C8BFC08 /* DrawerMemoryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawerMemoryApp.swift; sourceTree = "<group>"; };
-		7F496A1944306B33513823DA /* VisitController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitController.swift; sourceTree = "<group>"; };
-		B55A08F639CF2350C332AF97 /* RememberFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RememberFlow.swift; sourceTree = "<group>"; };
 		B6F32D0C7BC5C364FDCB43CB /* marker_B_15cm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = marker_B_15cm.png; sourceTree = "<group>"; };
-		B9E6BD5BF0C94E8A48C5A589 /* MemoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStore.swift; sourceTree = "<group>"; };
 		C053B254DCB4ED1BAAC6BE9B /* DrawerMemory.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DrawerMemory.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		CA8B932917B4A9513C8D6C02 /* Imaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imaging.swift; sourceTree = "<group>"; };
 		E0D87A1CFC3A81F6DDC2A746 /* DrawerMemoryCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DrawerMemoryCore; path = DrawerMemoryCore; sourceTree = SOURCE_ROOT; };
-		EDD9CBC0441199A7A6965301 /* OverlayScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayScene.swift; sourceTree = "<group>"; };
 		F7DCE990AF89458BF875997B /* marker_A_10cm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = marker_A_10cm.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A5D53E478D9A58823C151D4B /* DrawerMemory */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = DrawerMemory;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		03A7924562B6F0324421E675 /* Frameworks */ = {
@@ -64,7 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				08D3B202B84FA9A66FE5F724 /* Config */,
-				94723E74B3D1FFC1D7AAEEEC /* DrawerMemory */,
+				A5D53E478D9A58823C151D4B /* DrawerMemory */,
 				E2740D7E287CA6550D9ED388 /* markers */,
 				A03B4033FD8DAC4E89912B79 /* Packages */,
 				78EFAB8B62622917A81A3664 /* Products */,
@@ -77,23 +69,6 @@
 				C053B254DCB4ED1BAAC6BE9B /* DrawerMemory.app */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		94723E74B3D1FFC1D7AAEEEC /* DrawerMemory */ = {
-			isa = PBXGroup;
-			children = (
-				57213433BB3B90253AF68053 /* Assets.xcassets */,
-				7F36312CEA6B00F76C8BFC08 /* DrawerMemoryApp.swift */,
-				5B7F40229D3527F19AFAC86D /* HomeView.swift */,
-				CA8B932917B4A9513C8D6C02 /* Imaging.swift */,
-				B9E6BD5BF0C94E8A48C5A589 /* MemoryStore.swift */,
-				EDD9CBC0441199A7A6965301 /* OverlayScene.swift */,
-				B55A08F639CF2350C332AF97 /* RememberFlow.swift */,
-				08425FC48743DEE302869331 /* RevisitFlow.swift */,
-				7F496A1944306B33513823DA /* VisitController.swift */,
-				70704BA2D556C4792016A67B /* VisitView.swift */,
-			);
-			path = DrawerMemory;
 			sourceTree = "<group>";
 		};
 		A03B4033FD8DAC4E89912B79 /* Packages */ = {
@@ -128,6 +103,9 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				A5D53E478D9A58823C151D4B /* DrawerMemory */,
+			);
 			name = DrawerMemory;
 			packageProductDependencies = (
 				1586631182CBB79770157304 /* DrawerMemoryCore */,
@@ -143,7 +121,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					237745EF15E7E6CE6412CA9D = {
 						DevelopmentTeam = "";
@@ -178,7 +156,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3E9629757C88025DBDE35284 /* Assets.xcassets in Resources */,
 				DE50278628D39EF6D86B4DBA /* marker_A_10cm.png in Resources */,
 				9708D471AB6448D9CB310422 /* marker_B_15cm.png in Resources */,
 			);
@@ -191,15 +168,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5AE9F6DA7366F22B854475AC /* DrawerMemoryApp.swift in Sources */,
-				F93DEFAEC5D96891CA86873F /* HomeView.swift in Sources */,
-				84B7183EC4C04001C7226C0D /* Imaging.swift in Sources */,
-				00BBBE10515EB27A58A9D997 /* MemoryStore.swift in Sources */,
-				8F8C6F74DD93FE7F27F13AB3 /* OverlayScene.swift in Sources */,
-				6928D529813782405A0B04CE /* RememberFlow.swift in Sources */,
-				4D1AB058C1ADE94F14981CA6 /* RevisitFlow.swift in Sources */,
-				6F1131FF3770BDA92D326F03 /* VisitController.swift in Sources */,
-				45987D6CDC4AE1B479C2661B /* VisitView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -216,9 +184,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = DrawerMemory;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "DrawerMemory uses the camera for AR: it tracks two printed markers on the drawer and the cabinet.";
-				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -368,9 +334,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = DrawerMemory;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "DrawerMemory uses the camera for AR: it tracks two printed markers on the drawer and the cabinet.";
-				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

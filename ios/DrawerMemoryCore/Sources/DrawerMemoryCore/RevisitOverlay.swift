@@ -10,7 +10,7 @@ public struct Segment: Equatable {
     }
 }
 
-/// Where the see-through picture is drawn once the drawer is closed again.
+/// Where the see-through picture is drawn (a setting; the default is `top`).
 public enum SeeThroughPlacement: String, Codable, CaseIterable {
     /// Where the inside really is: the opening's quad, pushed back into the cabinet with the drawer.
     case top
@@ -35,8 +35,8 @@ public struct RevisitOverlay: Equatable {
     public let labelAnchorInB: Vec3
     /// Along the slide axis, from the remembered position to the current one; nil when nothing changed.
     public let arrow: Segment?
-    /// See-through quad (top-left, top-right, bottom-right, bottom-left of the inside picture); nil unless the
-    /// drawer is closed and a snapshot exists.
+    /// See-through quad (top-left, top-right, bottom-right, bottom-left of the inside picture); nil unless
+    /// see-through is switched on, the drawer is closed and a snapshot exists.
     public let seeThroughQuadInB: [Vec3]?
     public let insideLabelAnchorInB: Vec3?
 
@@ -48,7 +48,8 @@ public struct RevisitOverlay: Equatable {
     /// - Parameters:
     ///   - poseAInB: live pose of marker A in B's frame.
     ///   - opening: the (smoothed) opening to display.
-    public static func make(memory: DrawerMemoryRecord, poseAInB: Mat4, opening: Double,
+    ///   - seeThroughOn: see-through switched on by tapping (it still shows only while the drawer is closed).
+    public static func make(memory: DrawerMemoryRecord, poseAInB: Mat4, opening: Double, seeThroughOn: Bool,
                             placement: SeeThroughPlacement = .top) -> RevisitOverlay {
         let up = simd_normalize(memory.upInB)
         let u = memory.axis.direction
@@ -58,7 +59,8 @@ public struct RevisitOverlay: Equatable {
         let topNow = Rigid.apply(poseAInB, toPoint: memory.front.topCenter)
         let topClosed = Rigid.apply(memory.closedPose, toPoint: memory.front.topCenter) + arrowHeight * up
         let arrow = changed ? Segment(from: topClosed + remembered * u, to: topClosed + opening * u) : nil
-        let seeThrough = seeThroughQuad(memory: memory, poseAInB: poseAInB, opening: opening, placement: placement)
+        let seeThrough = seeThroughOn
+            ? seeThroughQuad(memory: memory, poseAInB: poseAInB, opening: opening, placement: placement) : nil
         return RevisitOverlay(
             opening: opening, changed: changed,
             label: DrawerText.stateLabel(remembered: remembered, current: opening),

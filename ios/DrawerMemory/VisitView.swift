@@ -10,11 +10,13 @@ struct ARViewContainer: UIViewRepresentable {
     func updateUIView(_ uiView: ARView, context: Context) {}
 }
 
-/// One visit: the camera with the AR overlay, English labels in AR, Chinese buttons. "隐藏按钮" leaves a clean
-/// picture for iOS screen recording; tapping the (invisible) top-right corner brings the buttons back.
+/// One visit: the camera with the AR overlay; English text in AR (it goes into the paper video), Chinese hint and
+/// buttons. "隐藏" leaves a clean picture for iOS screen recording (labels, card and see-through stay); tapping the
+/// invisible top-right corner brings the buttons back.
 struct VisitView: View {
     @StateObject private var controller: VisitController
     @Environment(\.dismiss) private var dismiss
+    @State private var showSettings = false
 
     init(mode: VisitMode) {
         _controller = StateObject(wrappedValue: VisitController(mode: mode))
@@ -25,34 +27,20 @@ struct VisitView: View {
             ARViewContainer(arView: controller.arView)
                 .ignoresSafeArea()
                 .gesture(SpatialTapGesture().onEnded { controller.handleTap(at: $0.location) })
-            labelLayer
+            OverlayLabels(labels: controller.labels, card: controller.card)
             banner
-            if controller.controlsHidden { revealCorner } else { panel }
+            if controller.controlsHidden { revealCorner } else { controls }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear { controller.start() }
         .onDisappear { controller.stop() }
-    }
-
-    /// Labels sit at the projected 3D anchor, in the AR view's full-screen coordinates.
-    private var labelLayer: some View {
-        ZStack {
-            ForEach(controller.labels) { label in
-                Text(label.text)
-                    .font(.system(size: label.kind == .state ? 19 : 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(label.kind == .state ? Color(uiColor: Palette.orange) : Color.black.opacity(0.6),
-                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .fixedSize()
-                    .position(label.point)
-            }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(mode: controller.mode,
+                         onCalibrate: { controller.beginFrontTaps() },
+                         onPlacementChange: { controller.applyPlacement() })
+                .onDisappear { controller.resetFallbackFront() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
     }
 
     private var banner: some View {
@@ -84,72 +72,62 @@ struct VisitView: View {
         }
     }
 
-    private var panel: some View {
+    private var controls: some View {
         VStack(spacing: 10) {
+            HStack {
+                Spacer()
+                Text("\(controller.markers)  \(controller.fps) fps")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.white)
+                    .padding(6)
+                    .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+            }
+            .padding(.top, 34)
             Spacer()
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(controller.status).font(.headline)
-                    Spacer()
-                    Text("\(controller.markers)  \(controller.fps) fps").font(.caption.monospaced())
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(controller.hint).font(.title3.weight(.semibold))
                 if let message = controller.message {
-                    Text(message).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Text(message).font(.subheadline).foregroundStyle(.white.opacity(0.85))
                 }
             }
             .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            buttons
+            HStack(spacing: 8) {
+                SmallButton(systemImage: "chevron.left", title: "返回") { dismiss() }
+                if controller.mode == .remember, let title = controller.rememberStep.buttonTitle {
+                    Button(action: controller.performStep) {
+                        Text(title).font(.title3.weight(.bold)).frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(uiColor: Palette.orange))
+                    .disabled(controller.isBusy)
+                } else {
+                    Spacer()
+                }
+                SmallButton(systemImage: "gearshape", title: "设置") { showSettings = true }
+                SmallButton(systemImage: "eye.slash", title: "隐藏") { controller.controlsHidden = true }
+            }
         }
         .padding(12)
     }
-
-    @ViewBuilder private var buttons: some View {
-        let columns = [GridItem(.flexible()), GridItem(.flexible())]
-        LazyVGrid(columns: columns, spacing: 8) {
-            switch controller.mode {
-            case .remember: rememberButtons
-            case .revisit: revisitButtons
-            }
-            PanelButton(title: "隐藏按钮", done: false) { controller.controlsHidden = true }
-            PanelButton(title: "返回", done: false) { dismiss() }
-        }
-    }
-
-    @ViewBuilder private var rememberButtons: some View {
-        let progress = controller.remember
-        PanelButton(title: controller.isTappingFront ? "点两个角…" : "标定正面（可选）", done: progress.front != nil) {
-            controller.beginFrontTaps()
-        }
-        PanelButton(title: "记录：关", done: progress.closedPose != nil) { controller.recordClosed() }
-        PanelButton(title: "记录：开", done: progress.axis != nil) { controller.recordOpen() }
-        PanelButton(title: "拍下抽屉内部", done: progress.snapshot != nil) { controller.takeSnapshot() }
-        PanelButton(title: "保存记忆", done: progress.saved) { controller.saveMemory() }
-    }
-
-    @ViewBuilder private var revisitButtons: some View {
-        PanelButton(title: controller.placement == .top ? "透视：顶面" : "透视：正面", done: false) {
-            controller.togglePlacement()
-        }
-    }
 }
 
-private struct PanelButton: View {
+private struct SmallButton: View {
+    let systemImage: String
     let title: String
-    let done: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if done { Image(systemName: "checkmark.circle.fill") }
-                Text(title)
+            VStack(spacing: 2) {
+                Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.caption2)
             }
-            .font(.system(size: 16, weight: .semibold))
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(width: 52, height: 50)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(done ? .green : Color(uiColor: Palette.orange))
+        .buttonStyle(.bordered)
+        .tint(.white)
     }
 }

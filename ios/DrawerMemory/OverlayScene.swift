@@ -18,6 +18,7 @@ final class OverlayScene {
     static let arrowHeadLength = 0.04
     static let arrowHeadHalfWidth = 0.025
     static let seeThroughOpacity: Float = 0.8
+    static let flashNanoseconds: UInt64 = 180_000_000
 
     private let root = AnchorEntity(world: SIMD3<Float>(0, 0, 0))
     private let aFrame = Entity()
@@ -49,6 +50,15 @@ final class OverlayScene {
             Self.place(edge, from: c[i], to: c[(i + 1) % 4], thickness: Self.edgeThickness)
             aFrame.addChild(edge)
             return edge
+        }
+    }
+
+    /// A short white flash of the orange box, when a tap on the drawer is taken.
+    func flashFront() {
+        frontEdges.forEach { $0.model?.materials = [UnlitMaterial(color: .white)] }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: Self.flashNanoseconds)
+            self?.frontEdges.forEach { $0.model?.materials = [UnlitMaterial(color: Palette.orange)] }
         }
     }
 

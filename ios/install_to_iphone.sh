@@ -2,8 +2,9 @@
 # Build, sign (free Apple ID is enough), install and launch DrawerMemory on the iPhone connected to this Mac.
 # Usage, from the repository root:  bash ios/install_to_iphone.sh [--no-launch]
 #
-# Needs: Xcode, signed in to your Apple ID (Xcode > Settings > Accounts); the iPhone paired with this Mac (cable,
-# or "Connect via network") and Developer Mode on. Guide: docs/iphone_ar_demo.md.
+# Needs: Xcode, signed in to your Apple ID (Xcode > Settings > Accounts) with an Apple Development certificate; the
+# iPhone paired with this Mac (cable, or "Connect via network") and Developer Mode on. Guide: docs/iphone_ar_demo.md.
+# The same app can be installed by hand from Xcode (⌘R); see the guide.
 # A free account's install expires after 7 days: run this command again.
 set -euo pipefail
 
@@ -22,26 +23,10 @@ if ! xcodebuild -version >/dev/null 2>&1; then
 fi
 echo "== $(xcodebuild -version | head -1)"
 
-# 2. Personal signing values, in the git-ignored ios/Local.xcconfig.
+# 2. Personal signing values, in the git-ignored ios/Local.xcconfig (Team ID from the keychain's certificate).
 local_config="$ios_dir/Local.xcconfig"
-if [[ ! -f "$local_config" ]]; then
-  team="$(python3 - <<'PY'
-import plistlib, subprocess
-raw = subprocess.run(["defaults", "export", "com.apple.dt.Xcode", "-"], capture_output=True).stdout
-prefs = plistlib.loads(raw) if raw else {}
-teams = []
-for key in ("IDEProvisioningTeamByIdentifier", "IDEProvisioningTeams"):
-    for entries in (prefs.get(key) or {}).values():
-        teams.extend(e for e in entries if isinstance(e, dict) and e.get("teamID"))
-teams.sort(key=lambda e: not e.get("isFreeProvisioningTeam", False))
-print(teams[0]["teamID"] if teams else "")
-PY
-)"
-  [[ -n "$team" ]] || die "Xcode 里还没有登录 Apple ID（Xcode > Settings > Accounts）。也可以照 ios/Local.xcconfig.example 手写 ios/Local.xcconfig。"
-  prefix="org.affordance3d.u$(openssl rand -hex 3)"
-  printf '// Written by ios/install_to_iphone.sh; git-ignored.\nDEVELOPMENT_TEAM = %s\nBUNDLE_ID_PREFIX = %s\n' \
-    "$team" "$prefix" > "$local_config"
-  echo "== 已写 ios/Local.xcconfig（签名用的 Team 和 App ID 前缀，不进 git）"
+if ! grep -qE '^DEVELOPMENT_TEAM *= *[A-Z0-9]{10}' "$local_config" 2>/dev/null; then
+  bash "$ios_dir/set_team.sh"
 fi
 
 # 3. The connected iPhone.

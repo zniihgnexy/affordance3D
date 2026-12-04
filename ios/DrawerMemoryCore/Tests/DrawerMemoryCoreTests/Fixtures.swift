@@ -42,7 +42,20 @@ enum Fixture {
             interiorQuadInA: quad, takenAt: Date(timeIntervalSince1970: 1_796_000_000))
         return DrawerMemoryRecord(axis: axis, closedPoseAInB: closedA, openPoseAInB: opened(0.30), front: front,
                                   upInB: yUp, remembered: RememberedState(opening: remembered, savedAt: Date(timeIntervalSince1970: 1_796_000_100)),
-                                  snapshot: snapshot ? shot : nil)
+                                  snapshot: snapshot ? shot : nil, events: firstVisitEvents(remembered: remembered))
+    }
+
+    /// 09:01 closed, 09:01 opened 31 cm (axis set), 09:02 the state when saved; UTC times.
+    static func firstVisitEvents(remembered: Double = 0) -> [DrawerEvent] {
+        [DrawerEvent(at: clock(9, 1, 10), opening: 0.002, source: .recorded, note: "recorded"),
+         DrawerEvent(at: clock(9, 1, 40), opening: 0.31, source: .recorded, note: "axis set"),
+         DrawerEvent(at: clock(9, 2, 30), opening: remembered, source: .recorded, note: "recorded")]
+    }
+
+    static let utc = TimeZone(identifier: "UTC")!
+
+    static func clock(_ hour: Int, _ minute: Int, _ second: Int = 0) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(hour * 3600 + minute * 60 + second))
     }
 
     static func near(_ a: Vec3, _ b: Vec3, _ tolerance: Double = 1e-9) -> Bool { simd_distance(a, b) <= tolerance }

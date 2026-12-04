@@ -20,12 +20,25 @@ struct FrontAndCameraTests {
         #expect(zip(front.corners, again.corners).allSatisfy { Fixture.near($0, $1, 1e-12) })
     }
 
-    @Test("without taps the box is the marker plus a margin")
-    func frontAroundMarker() throws {
-        let front = try #require(DrawerFront.aroundMarker(side: 0.10, margin: 0.02, up: Vec3(0, 0, -1)))
-        #expect(Fixture.near(front.width, 0.14, 1e-12))
-        #expect(Fixture.near(front.height, 0.14, 1e-12))
+    @Test("without taps the box has the set size, centred on the marker")
+    func frontCentered() throws {
+        let front = try #require(DrawerFront.centered(width: 0.40, height: 0.12, up: Vec3(0, 0, -1)))
+        #expect(Fixture.near(front.width, 0.40, 1e-12))
+        #expect(Fixture.near(front.height, 0.12, 1e-12))
         #expect(Fixture.near(front.center, .zero, 1e-12))
+        #expect(DrawerFront.centered(width: 0, height: 0.12, up: Vec3(0, 0, -1)) == nil)
+    }
+
+    @Test("a tap hits the front, grown by 5 cm; a tap beside it does not")
+    func tapHitsFront() throws {
+        let front = try #require(DrawerFront.centered(width: 0.40, height: 0.12, up: Vec3(0, 0, -1)))
+        let down = Vec3(0, -1, 0)   // looking at the front along -normal
+        // A's up is -z here, right is +x (up x normal).
+        #expect(front.isHit(rayOrigin: Vec3(0.10, 1.2, 0.02), rayDirection: down, margin: 0.05))
+        #expect(front.isHit(rayOrigin: Vec3(0.24, 1.2, 0), rayDirection: down, margin: 0.05))     // in the margin
+        #expect(!front.isHit(rayOrigin: Vec3(0.26, 1.2, 0), rayDirection: down, margin: 0.05))    // beside it
+        #expect(!front.isHit(rayOrigin: Vec3(0, 1.2, -0.12), rayDirection: down, margin: 0.05))   // above it
+        #expect(!front.isHit(rayOrigin: Vec3(0, 1.2, 0), rayDirection: -down, margin: 0.05))      // facing away
     }
 
     @Test("gravity along the marker's normal (marker lying flat) gives no front")
@@ -35,7 +48,7 @@ struct FrontAndCameraTests {
 
     @Test("the inside quad is the top edge and the same edge pushed back along the axis")
     func interiorQuad() throws {
-        let front = try #require(DrawerFront.aroundMarker(side: 0.10, margin: 0.05, up: Vec3(0, 0, -1)))
+        let front = try #require(DrawerFront.centered(width: 0.20, height: 0.20, up: Vec3(0, 0, -1)))
         let quad = front.interiorQuad(axisInA: Vec3(0, 2, 0), depth: 0.30)
         #expect(quad.count == 4)
         #expect(Fixture.near(quad[2], front.topRight) && Fixture.near(quad[3], front.topLeft))

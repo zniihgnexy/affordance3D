@@ -25,6 +25,14 @@ struct ScreenLabel: Identifiable, Equatable {
     var id: String { kind.rawValue }
 }
 
+/// The history card on screen: it sits on top of the state label; a short line joins it to the drawer's top edge.
+struct CardModel: Equatable {
+    let rows: [HistoryRow]
+    let footer: String?
+    let labelPoint: CGPoint
+    let edgePoint: CGPoint
+}
+
 /// Latest poses of the two markers in ARKit's world frame.
 struct MarkerTrack: Equatable {
     var worldFromA: Mat4?
@@ -37,6 +45,8 @@ struct MarkerTrack: Equatable {
         guard let worldFromA, let worldFromB else { return nil }
         return Rigid.relative(base: worldFromB, target: worldFromA)
     }
+
+    var bothTracked: Bool { isATracked && isBTracked }
 
     func updated(with anchors: [ARAnchor]) -> MarkerTrack {
         var next = self
@@ -65,26 +75,31 @@ final class VisitController: NSObject, ObservableObject {
     let arView: ARView
     let store: MemoryStore
     let overlay: OverlayScene
+    let haptics = UIImpactFeedbackGenerator(style: .medium)
 
-    @Published var status = "启动相机…"
-    @Published var markers = "A –  B –"
+    /// The one line at the bottom that says what to do next.
+    @Published var hint = "启动相机…"
+    /// Result of the last button (first visit), under the hint.
     @Published var message: String?
-    @Published var labels: [ScreenLabel] = []
+    @Published var markers = "A –  B –"
     @Published var fps = 0
+    @Published var labels: [ScreenLabel] = []
+    @Published var card: CardModel?
     @Published var controlsHidden = false
     @Published var remember = RememberProgress()
+    @Published var isBusy = false
     @Published var isTappingFront = false
-    @Published var placement: SeeThroughPlacement = .top
+    @Published var stage: RevisitStage = .summary
 
     var track = MarkerTrack()
+    var trackingProblem: String?
     var burst: Burst?
     var memory: DrawerMemoryRecord?
     var interiorImage: CGImage?
     var filter = OpeningFilter(alpha: 0.35)
-    var hasWorldMap = false
-    /// First-visit box before the corners are tapped; computed once so the box is not rebuilt every frame.
+    var history = EventTracker(events: [])
     var fallbackFront: DrawerFront?
-    var hasRelocalized = false
+    var hasSeenCabinet = false
     private var updateSubscription: Cancellable?
     private var framesInWindow = 0
     private var windowTime: TimeInterval = 0
@@ -105,7 +120,7 @@ final class VisitController: NSObject, ObservableObject {
 
     func start() {
         guard ARWorldTrackingConfiguration.isSupported else {
-            status = "这台设备不支持世界跟踪"
+            hint = "这台设备不支持世界跟踪"
             return
         }
         do {
@@ -113,12 +128,11 @@ final class VisitController: NSObject, ObservableObject {
             configuration.detectionImages = try MarkerImages.referenceImages()
             configuration.maximumNumberOfTrackedImages = 2
             configuration.environmentTexturing = .none
-            if mode == .revisit {
-                configuration.initialWorldMap = prepareRevisit()
-            }
+            if mode == .revisit { prepareRevisit() }
             arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
+            haptics.prepare()
         } catch {
-            status = "启动失败：\(error.localizedDescription)"
+            hint = "启动失败：\(error.localizedDescription)"
         }
     }
 
@@ -126,59 +140,52 @@ final class VisitController: NSObject, ObservableObject {
         arView.session.pause()
     }
 
+    func handleTap(at point: CGPoint) {
+        switch mode {
+        case .remember: calibrationTap(at: point)
+        case .revisit: drawerTap(at: point)
+        }
+    }
+
+    /// A tap's ray in marker A's frame.
+    func tapRayInA(_ point: CGPoint, worldFromA: Mat4) -> (origin: Vec3, direction: Vec3)? {
+        guard let ray = arView.ray(through: point) else { return nil }
+        let aFromWorld = Rigid.inverse(worldFromA)
+        return (Rigid.apply(aFromWorld, toPoint: Vec3(ray.origin)),
+                Rigid.apply(aFromWorld, toDirection: Vec3(ray.direction)))
+    }
+
     func setIfChanged<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<VisitController, T>, _ value: T) {
         if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
     }
 
-    /// Screen position of a point given in B's frame; nil when behind the camera.
-    func screenLabel(_ kind: ScreenLabel.Kind, _ text: String, pointInB: Vec3, worldFromB: Mat4) -> ScreenLabel? {
+    /// Screen position of a point given in B's frame; nil when behind the camera or off screen.
+    func screenPoint(_ pointInB: Vec3, worldFromB: Mat4) -> CGPoint? {
         let world = SIMD3<Float>(Rigid.apply(worldFromB, toPoint: pointInB))
-        guard let point = arView.project(world) else { return nil }
-        return ScreenLabel(kind: kind, text: text, point: point)
+        guard let point = arView.project(world), arView.bounds.insetBy(dx: -40, dy: -40).contains(point) else {
+            return nil
+        }
+        return point
     }
 
     private func handle(_ frame: ARFrame) {
         track = track.updated(with: frame.anchors)
         setIfChanged(\.markers, "A \(track.isATracked ? "✓" : "–")  B \(track.isBTracked ? "✓" : "–")")
-        updateStatus(frame)
+        trackingProblem = Self.problem(frame.camera.trackingState)
         switch mode {
         case .remember: rememberFrame()
         case .revisit: revisitFrame()
         }
     }
 
-    private func updateStatus(_ frame: ARFrame) {
-        let text: String
-        switch frame.camera.trackingState {
-        case .notAvailable:
-            text = "跟踪不可用"
-        case .limited(.relocalizing):
-            text = "正在认出房间…"
-        case .limited(.initializing):
-            text = hasWorldMap ? "正在认出房间…" : "正在初始化：慢慢移动手机"
-        case .limited(.excessiveMotion):
-            text = "手机动得太快"
-        case .limited(.insufficientFeatures):
-            text = "画面里可认的东西太少：对准桌面和周围"
-        case .limited:
-            text = "跟踪受限"
-        case .normal:
-            if hasWorldMap { hasRelocalized = true }
-            text = normalStatus(frame)
-        }
-        setIfChanged(\.status, text)
-    }
-
-    private func normalStatus(_ frame: ARFrame) -> String {
-        switch mode {
-        case .revisit:
-            return hasRelocalized ? "已定位" : "没有房间地图：只靠标记"
-        case .remember:
-            switch frame.worldMappingStatus {
-            case .mapped: return "跟踪正常 · 房间地图已够"
-            case .extending: return "跟踪正常 · 房间地图在扩展"
-            default: return "跟踪正常 · 房间地图还不够：在柜子周围慢慢走一走"
-            }
+    private static func problem(_ state: ARCamera.TrackingState) -> String? {
+        switch state {
+        case .normal: return nil
+        case .notAvailable: return "跟踪不可用"
+        case .limited(.initializing): return "正在启动跟踪：慢慢移动手机"
+        case .limited(.excessiveMotion): return "手机动得太快，慢一点"
+        case .limited(.insufficientFeatures): return "画面里可认的东西太少：把桌面和周围也拍进来"
+        case .limited: return "跟踪受限：慢慢移动手机"
         }
     }
 
@@ -199,10 +206,10 @@ extension VisitController: ARSessionDelegate {
 
     nonisolated func session(_ session: ARSession, didFailWithError error: Error) {
         let text = "AR 出错：\(error.localizedDescription)"
-        MainActor.assumeIsolated { self.status = text }
+        MainActor.assumeIsolated { self.hint = text }
     }
 
     nonisolated func sessionWasInterrupted(_ session: ARSession) {
-        MainActor.assumeIsolated { self.status = "相机被打断" }
+        MainActor.assumeIsolated { self.hint = "相机被打断" }
     }
 }

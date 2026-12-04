@@ -68,9 +68,12 @@ public struct DrawerMemoryRecord: Codable, Equatable {
     public let upInB: Vec3
     public let remembered: RememberedState
     public let snapshot: SnapshotRecord?
+    /// State history written in the first visit (the second visit's observations are shown, not saved, so the
+    /// second visit can be rehearsed again and again).
+    public let events: [DrawerEvent]
 
     public init(axis: SlideAxis, closedPoseAInB: Mat4, openPoseAInB: Mat4, front: DrawerFront, upInB: Vec3,
-                remembered: RememberedState, snapshot: SnapshotRecord?,
+                remembered: RememberedState, snapshot: SnapshotRecord?, events: [DrawerEvent] = [],
                 markerA: MarkerSpec = .drawerFront, markerB: MarkerSpec = .cabinetBody) {
         self.formatVersion = Self.currentFormatVersion
         self.markerA = markerA
@@ -82,6 +85,7 @@ public struct DrawerMemoryRecord: Codable, Equatable {
         self.upInB = upInB
         self.remembered = remembered
         self.snapshot = snapshot
+        self.events = events
     }
 
     /// Closed pose of A in B. Only call on a validated record (identity otherwise).
@@ -89,12 +93,6 @@ public struct DrawerMemoryRecord: Codable, Equatable {
 
     /// The slide direction in A's own frame (constant for a straight slide).
     public var axisInA: Vec3 { Rigid.rotation(closedPose).transpose * axis.direction }
-
-    public func replacingSnapshot(_ newSnapshot: SnapshotRecord?) -> DrawerMemoryRecord {
-        DrawerMemoryRecord(axis: axis, closedPoseAInB: closedPose,
-                           openPoseAInB: Rigid.matrix(openPoseAInB) ?? closedPose, front: front, upInB: upInB,
-                           remembered: remembered, snapshot: newSnapshot, markerA: markerA, markerB: markerB)
-    }
 }
 
 public enum MemoryError: Error, Equatable {
@@ -128,6 +126,7 @@ public enum MemoryCodec {
         try require(r.front.isValid, "front")
         try require(isUnit(r.upInB), "upInB")
         try require(r.remembered.opening.isFinite, "remembered.opening")
+        try require(r.events.count <= maximumEvents && r.events.allSatisfy { $0.openingCm.isFinite }, "events")
         guard let s = r.snapshot else { return }
         try require(isPlainFileName(s.imageFile) && isPlainFileName(s.interiorFile), "snapshot file names")
         try require(s.intrinsics.isValid, "snapshot.intrinsics")
@@ -135,6 +134,8 @@ public enum MemoryCodec {
         try require(s.interiorQuadInA.count == 4, "snapshot.interiorQuadInA")
         try require(s.opening.isFinite && s.opening > 0, "snapshot.opening")
     }
+
+    static let maximumEvents = 1000
 
     static func isUnit(_ v: Vec3) -> Bool { abs(simd_length(v) - 1) < 1e-3 }
 
