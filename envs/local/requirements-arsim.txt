@@ -1,0 +1,22 @@
+# Mac-only environment of the interactive simulated AR demo (issue AFFO-38), conda env "affordance3d-arsim",
+# Python 3.11. Built by envs/local/setup_ar_sim_env.sh, which also installs robosuite and RoboCasa from source at
+# the commits the stage-1a pairs were generated with (no dependencies pulled by those two: they are listed here).
+# The simulator pins match the server run of stage 1a (robocasa 1.0.1 asserts mujoco 3.3.1 and numpy 2.2.5).
+mujoco==3.3.1
+numpy==2.2.5
+numba==0.61.2
+scipy==1.15.3
+gymnasium==0.29.1
+glfw==2.11.0
+PyOpenGL==3.1.10
+h5py==3.16.0
+imageio==2.38.2
+imageio-ffmpeg==0.8.1
+lxml
+opencv-python
+Pillow
+PyYAML
+pynput
+qpsolvers[quadprog]
+termcolor
+tqdm

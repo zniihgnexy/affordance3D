@@ -22,3 +22,6 @@ __pycache__/
 
 # research-helm: notes used to distil working habits quote the project lead verbatim; they stay local
 /helm/distill/
+
+# MuJoCo writes its warnings here (the Mac AR demo, scripts/local/ar_sim.sh)
+MUJOCO_LOG.TXT

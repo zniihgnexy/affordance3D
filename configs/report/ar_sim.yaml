@@ -1,0 +1,120 @@
+# Interactive simulated AR demo on the Mac (issue AFFO-38, project lead's "plan B" of 2026-12-04): walk through a
+# stage-1a RoboCasa kitchen rebuilt from its meta.json, switch between "last visit" and "now", and see what changed.
+# ILLUSTRATION ONLY: every mark comes from the simulator's truth (meta.json), not from a method; the window and every
+# recorded frame say so. Mac only, no GPU, no server queue. Setup: envs/local/setup_ar_sim_env.sh; guide:
+# docs/local_ar_sim.md.
+#
+#   bash scripts/local/ar_sim.sh --pair pair_0085                # the window
+#   bash scripts/local/ar_sim.sh --pair pair_0085 --mode check   # reconstruction check: PSNR against server frames
+#   bash scripts/local/ar_sim.sh --pair pair_0085 --mode record  # the fixed-route MP4 (offscreen)
+#   bash scripts/local/ar_sim.sh --pair pair_0085 --mode fps     # frame rate in the window on a fixed route
+
+name: ar_sim_v1
+outputs: runs/report_media           # run record (resolved config, stages log, check.json, fps.json); not in git
+home_default: ~/affordance3d_arsim   # AFFORDANCE3D_ARSIM_HOME overrides it; outside the repository
+pairs: [pair_0085, pair_0092]
+server:                              # where `setup_ar_sim_env.sh pairs` copies the small files from (ssh host: env)
+  repo: affordance3D                 # the repository copy on the server, relative to its home
+  run: runs/stage1/robocasa_revisits_v2
+generator_config: configs/stage1/robocasa_revisits_v2.yaml   # its `scenes` and `parts` rebuild the kitchen
+
+render:                              # MuJoCo's OpenGL renderer
+  width: 1280                        # window and recording, in pixels (no Retina doubling)
+  height: 720
+  fovy_deg: 60                       # as the stage-1a camera
+  shadows: true
+  reflection: true
+  skybox: false
+  multisample: 4                     # offscreen anti-aliasing samples of the recording
+  visible_groups: [1]                # RoboCasa's visual geoms; the robot RoboCasa insists on is moved to group 5
+  max_geoms: 20000                   # room in the scene for the kitchen plus the marks
+
+controls:
+  start_viewpoint: 0                 # meta.json walk viewpoint the window starts at (and R returns to)
+  speed_mps: 1.2                     # W/A/S/D walk, Q/E down/up
+  fast_factor: 3.0                   # with Shift
+  mouse_deg_per_px: 0.2              # drag to look around
+  min_pitch_deg: -85
+  max_pitch_deg: 85
+
+check:                               # reconstruction: render at the server's camera poses, PSNR against its frames
+  width: 640
+  height: 480
+  frames: [[0, 30, 60, 90], [0, 30, 60, 90]]   # per visit; copied by setup step `pairs` (about 0.4 MB each)
+
+overlay:
+  colours:                           # RGBA 0..1; Okabe-Ito as the AFFO-37 clips; grey for "unchanged"
+    articulation: [0.902, 0.624, 0.0, 1.0]
+    addition: [0.0, 0.745, 0.549, 1.0]
+    removal: [0.8, 0.475, 0.655, 1.0]
+    rigid_move: [0.337, 0.706, 0.914, 1.0]
+    static_open: [0.69, 0.69, 0.69, 1.0]
+  box_alpha: 0.28                    # fill of a highlighted part or object
+  ghost_alpha: 0.12                  # where a moved object was / a removed one stood (in "now")
+  box_grow_m: 0.01
+  arrow_radius_m: 0.012
+  arrow_head_m: 0.08
+  arrow_lift_m: 0.10                 # a door's or drawer's arrow runs this far in front of / above the part
+  move_arc_m: 0.6                    # a moved object's arrow arcs this high over the straight line
+  arc_steps: 24
+  label_lift_m: 0.12                 # labels float this far above the box
+  text:                              # MuJoCo's font is ASCII only ("->" for the arrow)
+    badge: "Illustration: simulator ground truth, not method output"
+    legend: "Changes since last visit (simulator truth):"
+    state: ["Showing: LAST VISIT (visit 1)", "Showing: NOW (visit 2)"]   # by visit
+    keys: "W/A/S/D move  Q/E down/up  Shift fast  drag: look  V: last/now  H: overlay  R: reset  Esc: quit"
+    label: "{title}: {detail}"
+    opened: "closed -> {verb}{amount}"
+    closed: "open {amount} -> closed"
+    changed: "open {before} -> open {after}"
+    verbs: {prismatic: "opened ", revolute: "opened "}
+    units: {prismatic: "{:.0f} cm", revolute: "{:.0f} deg", move: "{:.1f} m"}
+    titles: {addition: "{name}", removal: "{name}", rigid_move: "{name}"}
+    addition: "new since last visit"
+    removal: "removed (was here)"
+    rigid_move: "moved {amount}"
+    was_here: "{name}: was here"
+    static_open: "open, unchanged"
+  names:
+    parts:                           # [fixture type][joint type] -> name of the moving part
+      default: {revolute: Door, prismatic: Drawer}
+      Drawer: {prismatic: Drawer}
+      HingeCabinet: {revolute: Cabinet door}
+      SingleCabinet: {revolute: Cabinet door}
+      Microwave: {revolute: Microwave door}
+      Oven: {revolute: Oven door}
+      Stove: {revolute: Oven door}
+      ToasterOven: {revolute: Toaster oven door}
+      Dishwasher: {revolute: Dishwasher door}
+      FridgeBottomFreezer: {revolute: Fridge door, prismatic: Freezer drawer}
+      FridgeFrenchDoor: {revolute: Fridge door, prismatic: Freezer drawer}
+      FridgeSideBySide: {revolute: Fridge door, prismatic: Fridge drawer}
+    objects: {}                      # RoboCasa category -> name shown; others: the category with spaces, capitalised
+
+record:                              # --mode record (offscreen MP4) and --mode fps (window) follow this route
+  fps: 30
+  crf: 23                            # H.264 constant quality (lower: larger file)
+  video: ar_sim_{pair}.mp4           # in <outputs>/<name>/<pair>/ (not in git; attached to the issue)
+  route:                             # keyframes: time (s), eye and look-at target (m, world), visit shown from then on
+    pair_0085:                       # island drawer + moved shaker; V; then the back counter (dishwasher, old places)
+      - {t: 0.0, eye: [3.45, -5.75, 1.65], target: [1.85, -4.35, 0.55], visit: 1}
+      - {t: 2.5, eye: [3.20, -5.55, 1.60], target: [1.80, -4.30, 0.55], visit: 1}
+      - {t: 4.5, eye: [3.20, -5.55, 1.60], target: [1.80, -4.30, 0.55], visit: 0}
+      - {t: 7.5, eye: [3.20, -5.55, 1.60], target: [1.80, -4.30, 0.55], visit: 1}
+      - {t: 9.5, eye: [3.20, -5.55, 1.60], target: [1.80, -4.30, 0.55], visit: 1}
+      - {t: 13.0, eye: [3.05, -3.40, 1.55], target: [2.70, -1.20, 0.80], visit: 1}
+      - {t: 16.0, eye: [3.10, -2.30, 1.50], target: [2.90, -0.60, 0.75], visit: 1}
+      - {t: 18.5, eye: [3.10, -2.30, 1.50], target: [2.90, -0.60, 0.75], visit: 0}
+      - {t: 21.5, eye: [3.10, -2.30, 1.50], target: [2.90, -0.60, 0.75], visit: 1}
+      - {t: 26.0, eye: [2.55, -2.60, 1.50], target: [3.50, -4.00, 0.40], visit: 1}
+    pair_0092:                       # right wall: low cabinet door opened, oven door ajar both times, ice cube added
+      - {t: 0.0, eye: [1.90, -2.30, 1.70], target: [4.00, -2.20, 0.50], visit: 1}
+      - {t: 3.0, eye: [2.35, -2.20, 1.60], target: [4.00, -2.25, 0.45], visit: 1}
+      - {t: 5.0, eye: [2.35, -2.20, 1.60], target: [4.00, -2.25, 0.45], visit: 0}
+      - {t: 8.0, eye: [2.35, -2.20, 1.60], target: [4.00, -2.25, 0.45], visit: 1}
+      - {t: 10.0, eye: [2.35, -2.20, 1.60], target: [4.00, -2.25, 0.45], visit: 1}
+      - {t: 13.5, eye: [3.00, -1.90, 1.40], target: [4.05, -2.70, 0.35], visit: 1}
+      - {t: 15.5, eye: [3.00, -1.90, 1.40], target: [4.05, -2.70, 0.35], visit: 0}
+      - {t: 18.0, eye: [3.00, -1.90, 1.40], target: [4.05, -2.70, 0.35], visit: 1}
+      - {t: 19.5, eye: [3.00, -1.90, 1.40], target: [4.05, -2.70, 0.35], visit: 1}
+      - {t: 24.0, eye: [3.20, -1.70, 1.50], target: [4.40, -1.05, 0.90], visit: 1}
