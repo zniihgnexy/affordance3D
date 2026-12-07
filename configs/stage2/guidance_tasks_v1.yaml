@@ -1,0 +1,50 @@
+# Stage 2, AR action guidance (RQ2, project lead 2026-12-07): can guidance computed from the memory (where to touch,
+# which way, how far) be geometrically more accurate than baselines? v1 builds the ground truth and the scorer on the
+# stage-1a v2 pairs. Only RESTORE tasks exist there: "put the scene back the way it was at visit 1", acted in the
+# scene as it is at visit 2 (affordance3d/guidance/tasks.py). CPU only, no model.
+#
+#   python scripts/make_guidance_tasks.py --config configs/stage2/guidance_tasks_v1.yaml --stage build
+#   python scripts/make_guidance_tasks.py --config configs/stage2/guidance_tasks_v1.yaml --stage score \
+#       --pred runs/stage2/guidance_tasks_v1/predictions_oracle.json
+#
+# Fixed before any run on the server; a different setting needs a new config name.
+#
+# Expectations (written before the run on the server; predictions about the method and the baselines are added by
+# the project lead, not here):
+#   G-E1  task counts equal the stage-1a change counts (check.json "stats" of robocasa_revisits_v2, which equal the
+#         plan): 200 pair tasks, 30 of them empty (unchanged pairs), and 338 single-change tasks = 135 articulation
+#         + 68 rigid_move + 68 addition + 67 removal (tasks.json "counts"; computed from plan.allocate_pairs with the
+#         v2 seed, not from data).
+#   G-E2  the oracle predictions (predictions_oracle.json) score, in both groups: contact_valid 100% of the steps
+#         with a region, direction error 0 deg, magnitude error 0 (joint units and metres of travel), position
+#         errors 0 m, no missed or spurious steps, first_step_correct 100%. Any deviation is a bug in the code.
+#   G-E3  revolute articulations with an unavailable contact region (counts.articulate.revolute.region_unavailable,
+#         once per change) are those with neither visit closed: about 30% of the revolute articulations, 95% range
+#         0.3 n +- 2 sqrt(0.21 n) for n revolute articulations (for example 21 to 39 of n = 100). Why: the plan
+#         makes one end closed with probability p_closed_end = 0.7; otherwise both ends are at least 0.3 of the range
+#         from closed (open_fraction >= 0.3, ranges >= 0.525 rad), far beyond 0.05 rad. Expected 0 for any other
+#         reason (RoboCasa fixtures stand on world-aligned walls), and 0 unavailable prismatic regions.
+#         Every unavailable region is reported with its reason; such steps get n/a for contact, not a guess.
+name: guidance_tasks_v1
+outputs: runs/stage2
+input_run: runs/stage1/robocasa_revisits_v2   # a stage-1a run folder: pairs/pair_NNNN/meta.json
+
+tasks:
+  pair_tasks: true          # one task per pair with every change, "<pair>/all"
+  single_tasks: true        # one task per change, "<pair>/c<i>"
+  empty_pair_tasks: true    # also a pair task without steps for an unchanged pair (tests for spurious guidance)
+
+contact:                    # the ground-truth contact region of a door or drawer (tasks.py docstring)
+  hinge_min_fraction: 0.5   # door: keep the panel whose distance from the hinge is at least this share of its width
+  closed_tolerance:         # "closed" within these of theta_closed; a door's panel box needs a visit this close
+    revolute_rad: 0.05
+    prismatic_m: 0.01       # drawers: only labels steps now_closed / target_closed (the front needs no closed visit)
+  box_alignment_deg: 5.0    # world-aligned boxes are used only when the axes lie this close to world axes
+  eps_m: 1.0e-6             # a box centre this close to the hinge axis has no width direction
+
+score:
+  margin_in_plane_m: 0.02   # contact_valid: the region inflated by this along its two in-plane axes
+  margin_off_plane_m: 0.03  # ... and by this along its normal
+  degenerate_radius_m: 1.0e-6  # a contact this close to the hinge axis has no direction (n/a)
+
+bootstrap: {samples: 2000, seed: 20261207, level: 0.95}   # cluster bootstrap over tasks
