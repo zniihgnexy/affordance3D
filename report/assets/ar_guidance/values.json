@@ -5,7 +5,7 @@
   "overrides": []
  },
  "commit": "ee48772",
- "commit_at_publish": "ee48772",
+ "commit_at_publish": "daa8d28+dirty",
  "conventions": {
   "pixels": "x from the left, y from the TOP, continuous (pixel i spans [i, i+1]); pinhole of MuJoCo's free camera, f = (height / 2) / tan(fovy / 2), principal point at the image centre",
   "world": "RoboCasa world, metres, z up",
