@@ -1,0 +1,125 @@
+# Action-guidance stills for the simulated-AR demo (follows the AR demo of AFFO-37 and AFFO-38; project lead's AR x
+# affordance proposal of 2026-12-07). On the "now" view (visit 2) of a stage-1a kitchen, rebuilt on the Mac from its
+# meta.json, three kinds of guidance: restore a drawer (push it 29 cm to close, ghost of the closed pose), where an
+# object is now (it moved 4.0 m), close a cabinet door (swing 68 deg about the hinge).
+# ILLUSTRATION ONLY: every number and every point is the simulator's truth (meta.json and the rebuilt kitchen), not a
+# method's output; every still says so in its corner. Mac only (CPU, the env "affordance3d-arsim"); outside the
+# repository: ~/affordance3d_arsim (docs/local_ar_sim.md).
+#
+#   python scripts/make_ar_guidance.py --config configs/report/ar_guidance.yaml              # stills + projection checks
+#   python scripts/make_ar_guidance.py --config configs/report/ar_guidance.yaml --publish    # ... and copy to publish_dir
+# with the Mac env's python (/opt/anaconda3/envs/affordance3d-arsim/bin/python); results in <outputs>/<name>/.
+
+name: ar_guidance_v1
+outputs: runs/report_media            # run record (resolved config, stages log, stills, guidance.json, check.json); not in git
+publish_dir: report/assets/ar_guidance   # --publish copies the stills and values.json here (tracked in git)
+sim_config: configs/report/ar_sim.yaml   # the kitchen (generator_config), the render settings, home_default, the badge text
+size: {width: 1280, height: 720}      # still size in pixels (the viewer's render size)
+visit: {before: 0, now: 1}            # index in meta.json "visits": "last visit" (visit 1 in the demo's words) and "now"
+
+views:                                # camera: look-at from a standing eye height, a few metres from the part (m, world)
+  - name: guidance_restore_drawer
+    pair: pair_0085
+    kind: restore_drawer
+    subject: stack_1_island_group_1_1_slidejoint   # meta.json part
+    eye: [3.40, -5.80, 1.45]
+    target: [2.10, -4.42, 0.25]
+    fovy_deg: 60
+  - name: guidance_retrieve_object
+    pair: pair_0085
+    kind: retrieve_object
+    subject: obj_00                                # meta.json object (the shaker, moved 4.0 m)
+    eye: [3.00, -5.30, 1.45]
+    target: [1.50, -3.00, 0.90]
+    fovy_deg: 60
+  - name: guidance_close_door
+    pair: pair_0092
+    kind: close_door
+    subject: stack_3_right_group_1_1_leftdoorhinge
+    eye: [3.30, -1.28, 1.45]
+    target: [3.95, -2.55, 0.30]
+    fovy_deg: 60
+
+geometry:                             # how the contact point is derived from the rebuilt kitchen (visual group 1 geoms)
+  drawer_handle_geom: door_handle     # drawer: the geoms of the part whose name contains this are the handle
+  door_panel_skip_geom: handle        # door: the panel is the part's geoms without those whose name contains this
+  door_inset_m: 0.04                  # the hotspot sits this far inside the free edge, on the face the camera sees
+  object_foot_lift_m: 0.004           # target ring: this far above the bottom of the object's box
+  path_steps: {prismatic: 2, revolute: 41}   # points of the action path (a drawer: start and end; a door: the arc)
+  up: [0.0, 0.0, 1.0]
+
+text:                                 # the badge ("Illustration: simulator ground truth, not method output") comes from sim_config
+  now: "NOW (visit 2)"
+  ghost: "ghost = closed pose (visit 1)"
+  restore_drawer: "Push {amount} to close (restore)"
+  close_door: "Close: swing {amount} about hinge"
+  retrieve_object: "{name}: now here (moved {amount})"
+  was_here: "was here (visit 1)"
+  hinge: "hinge axis"
+  units: {prismatic: "{:.0f} cm", revolute: "{:.0f}°", move: "{:.1f} m"}
+
+font:                                 # first existing file (a Mac system font); Latin text only
+  files: [/System/Library/Fonts/Helvetica.ttc, /System/Library/Fonts/HelveticaNeue.ttc, /Library/Fonts/Arial.ttf]
+
+style:                                # 2D drawing; sizes in px unless "_m" (world metres, projected)
+  supersample: 2                      # the overlay layer is drawn at this factor and averaged down
+  colours:                            # RGB; Okabe-Ito vermillion for the action, sky blue for "where it is/was"
+    action: [213, 94, 0]
+    sky: [86, 180, 233]
+    white: [255, 255, 255]
+    tag: [30, 32, 36]                 # dark label fill
+    ink: [24, 25, 28]                 # arrow outline and light-tag text
+    badge: [240, 228, 66]
+    muted_text: [60, 60, 60]
+    muted_outline: [90, 90, 90]
+    debug_box: [255, 0, 255]          # verify/ images
+    debug_corner: [255, 255, 0]
+  ghost_box:                          # the closed pose: dashed sky box with a thin white one on top
+    dash: [16, 9]
+    sky: {width: 4, alpha: 255}
+    white: {width: 1.2, alpha: 170}
+  arrow: {width: 8, head_len_m: 0.10, head_half_m: 0.055, outline_extra: 5, head_outline_width: 3}
+  hotspot:                            # disc at the contact point with two rings
+    radius_m: 0.040
+    alpha: 235
+    disc_ring_width: 3.5
+    ring_radius_m: 0.075
+    ring_white: {width: 3, alpha: 210}
+    ring_action: {width: 1.6, alpha: 255}
+  tags:                               # rounded text labels
+    action: {size: 24, alpha: 225, pad: 8, radius: 7, margin: 8}
+    now: {xy: [10, 10], size: 18, alpha: 215}
+    ghost: {xy: [10, 48], size: 15, alpha: 200, pad: 6}
+    badge: {size: 17, alpha: 245, right: 10, top: 10}
+  drawer: {label_dy: -118}
+  door:
+    label_dy: -125
+    guide_ring: {width: 1.5, alpha: 90, dash: [6, 8]}   # the full circle about the hinge
+    fan_alpha: 70                     # the swept area between the hinge axis and the arc
+    hinge: {half_length_m: 0.28, outline_width: 8, width: 3.5, tag_size: 15, tag_dx: -108, tag_dy: -18, tag_pad: 5, tag_alpha: 215}
+  object:
+    label_dy: -64
+    was_here_dy: -46
+    was_here_size: 18
+    arrow_from_m: 0.55                # the down arrows start this far above the top of the object
+    old_box: {width: 2.4, alpha: 150, dash: [8, 6]}
+    old_rings:                        # (radius_m, colour, width, alpha, dash) around where it was
+      - {radius_m: 0.14, colour: tag, width: 5, alpha: 120, dash: [10, 7]}
+      - {radius_m: 0.14, colour: white, width: 3, alpha: 170, dash: [10, 7]}
+      - {radius_m: 0.24, colour: white, width: 2, alpha: 110, dash: [10, 9]}
+    old_arrow: {to_m: 0.12, width: 4, head_len_m: 0.08, head_half_m: 0.045}
+    now_disc: {radius_m: 0.17, alpha: 70}
+    now_rings:
+      - {radius_m: 0.17, colour: tag, width: 8, alpha: 255}
+      - {radius_m: 0.17, colour: sky, width: 4.5, alpha: 255}
+      - {radius_m: 0.26, colour: white, width: 3, alpha: 210}
+    now_arrow: {to_m: 0.10, width: 7, head_len_m: 0.09, head_half_m: 0.05}
+    now_box: {width: 2.0, alpha: 230}
+
+check:                                # projection self-checks against MuJoCo itself (--stage check; check.json)
+  box_diff_threshold: 60              # summed RGB difference above which a pixel belongs to MuJoCo's own box
+  hull_supersample: 4                 # the projected box's hull is rasterised at this factor
+  grid_step_px: 4                     # mj_ray grid for the part's visible pixels
+  min_box_iou: 0.90                   # MuJoCo's box silhouette against the polygon our projection gives
+  min_part_inside: 0.99               # share of the part's ray-hit pixels inside the projected aabb hull
+  max_ray_miss_m: 0.05                # a ray through a drawn point hits the part this close to the point

@@ -65,6 +65,26 @@ bash scripts/local/ar_sim.sh --pair pair_0085 --mode fps      # 在窗口里按�
 
 结果写在 `runs/report_media/ar_sim_v1/pair_0085/`（不进 git），连同解析后的配置和提交号。路线、分辨率、阴影和反射等设置都在 `configs/report/ar_sim.yaml`，改了设置要换配置名。
 
+## 动作指引静帧（效果示意）
+
+在"现在"（visit 2）的视图上画三种动作指引：
+- 把岛台抽屉推回去，推 29 cm，虚线框是关上时的位置。
+- 调料瓶现在在哪，它被挪了 4.0 m。
+- 把柜门关上，绕合页转 68°。
+
+所有点和数值取自仿真真值，每张图右上角写着 "Illustration: simulator ground truth, not method output"。
+
+```bash
+/opt/anaconda3/envs/affordance3d-arsim/bin/python scripts/make_ar_guidance.py --config configs/report/ar_guidance.yaml --publish
+```
+
+- 约 24 秒。
+- `--stage` 选要做的事：`stills` 只出图，`check` 只做投影核对，`all` 两者都做（默认）。
+- 结果在 `runs/report_media/ar_guidance_v1/`，不进 git。`--publish` 把 6 张 PNG 和 `values.json` 拷到 `report/assets/ar_guidance/`。`values.json` 里有每个画出的数值和 meta.json 的对照、每张图的相机、投影核对的结果。
+- 视角、颜色、文字、核对容差都在 `configs/report/ar_guidance.yaml`。
+- 代码分三个文件：`report/ar_guidance.py`（几何）、`report/ar_guidance_draw.py`（绘制）、`report/ar_guidance_check.py`（和 MuJoCo 核对）。
+- 这个环境里没装 pytest。测试 `tests/test_ar_guidance.py` 用 `affordance3d` 环境跑，其中要 MuJoCo 的两项会跳过。
+
 ## 实测（2026-12-04，M1，16 GB）
 
 - **帧率：** 窗口 1280×720（Retina 不加倍），阴影和反射都开，不开垂直同步，按录屏路线跑：`pair_0085` 平均 114 fps（每帧中位 8.5 ms，95% 分位 11.3 ms），`pair_0092` 平均 107 fps。目标 20 fps，没有降任何设置。离屏录制（4 倍多重采样）约 75 fps。
