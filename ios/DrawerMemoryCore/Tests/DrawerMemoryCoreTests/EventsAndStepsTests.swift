@@ -17,7 +17,7 @@ struct EventsAndStepsTests {
         #expect(RevisitStage.history.next == .historyAndSeeThrough)
         #expect(RevisitStage.historyAndSeeThrough.next == .summary)
         #expect(!RevisitStage.summary.showsHistory && RevisitStage.history.showsHistory)
-        #expect(RevisitStage.allCases.map(\.hint) == ["点抽屉：查看历史", "再点：透视", "再点：收起"])
+        #expect(RevisitStage.allCases.map(\.hint) == ["Tap the drawer: history", "Tap again: see-through", "Tap again: hide"])
     }
 
     @Test("see-through only in the third stage and only while closed",
@@ -121,6 +121,6 @@ struct EventsAndStepsTests {
                 == .save)
         #expect(S.current(markersSeen: true, hasClosed: true, hasAxis: true, hasSnapshot: true, saved: true)
                 == .done)
-        #expect(S.findMarkers.buttonTitle == nil && S.recordClosed.buttonTitle == "记录：关")
+        #expect(S.findMarkers.buttonTitle == nil && S.recordClosed.buttonTitle == "Record: closed")
     }
 }

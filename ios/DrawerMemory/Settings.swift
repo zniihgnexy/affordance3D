@@ -39,34 +39,34 @@ struct SettingsView: View {
             Form {
                 if mode == .remember {
                     Section {
-                        Stepper("宽 \(Int(widthCm)) cm", value: $widthCm, in: 10...150, step: 1)
-                        Stepper("高 \(Int(heightCm)) cm", value: $heightCm, in: 5...80, step: 1)
-                        Button("在画面上点抽屉正面的两个角") {
+                        Stepper("Width \(Int(widthCm)) cm", value: $widthCm, in: 10...150, step: 1)
+                        Stepper("Height \(Int(heightCm)) cm", value: $heightCm, in: 5...80, step: 1)
+                        Button("Tap two corners of the drawer front on screen") {
                             onCalibrate()
                             dismiss()
                         }
                     } header: {
-                        Text("抽屉正面（橙色框，也是点击区域）")
+                        Text("Drawer front (orange box, also the tap area)")
                     } footer: {
-                        Text("不点两个角时，框按上面的尺寸、以标记 A 为中心。点了两个角，就以点的为准。保存记忆时一起存下。")
+                        Text("Without corner taps the box has the size above, centred on marker A. Once two corners are tapped, the taps are used. Saved with the memory.")
                     }
                 }
                 if mode == .revisit {
                     Section {
-                        Picker("透视画面的位置", selection: $placement) {
-                            Text("顶面（内部真实所在的位置）").tag(SeeThroughPlacement.top.rawValue)
-                            Text("正面（贴在抽屉正面）").tag(SeeThroughPlacement.front.rawValue)
+                        Picker("See-through position", selection: $placement) {
+                            Text("Top (where the inside really is)").tag(SeeThroughPlacement.top.rawValue)
+                            Text("Front (on the drawer front)").tag(SeeThroughPlacement.front.rawValue)
                         }
                         .pickerStyle(.inline)
                         .onChange(of: placement) { onPlacementChange() }
                     } header: {
-                        Text("透视")
+                        Text("See-through")
                     }
                 }
             }
-            .navigationTitle("设置")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("完成") { dismiss() } }
+            .toolbar { Button("Done") { dismiss() } }
         }
         .presentationDetents([.medium])
     }

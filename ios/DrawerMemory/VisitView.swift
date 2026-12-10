@@ -10,8 +10,8 @@ struct ARViewContainer: UIViewRepresentable {
     func updateUIView(_ uiView: ARView, context: Context) {}
 }
 
-/// One visit: the camera with the AR overlay; English text in AR (it goes into the paper video), Chinese hint and
-/// buttons. "隐藏" leaves a clean picture for iOS screen recording (labels, card and see-through stay); tapping the
+/// One visit: the camera with the AR overlay; all text, in AR and in the hint and
+/// buttons, is English (it goes into the paper video). "Hide" leaves a clean picture for iOS screen recording (labels, card and see-through stay); tapping the
 /// invisible top-right corner brings the buttons back.
 struct VisitView: View {
     @StateObject private var controller: VisitController
@@ -95,7 +95,7 @@ struct VisitView: View {
             .padding(12)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             HStack(spacing: 8) {
-                SmallButton(systemImage: "chevron.left", title: "返回") { dismiss() }
+                SmallButton(systemImage: "chevron.left", title: "Back") { dismiss() }
                 if controller.mode == .remember, let title = controller.rememberStep.buttonTitle {
                     Button(action: controller.performStep) {
                         Text(title).font(.title3.weight(.bold)).frame(maxWidth: .infinity, minHeight: 50)
@@ -106,8 +106,8 @@ struct VisitView: View {
                 } else {
                     Spacer()
                 }
-                SmallButton(systemImage: "gearshape", title: "设置") { showSettings = true }
-                SmallButton(systemImage: "eye.slash", title: "隐藏") { controller.controlsHidden = true }
+                SmallButton(systemImage: "gearshape", title: "Settings") { showSettings = true }
+                SmallButton(systemImage: "eye.slash", title: "Hide") { controller.controlsHidden = true }
             }
         }
         .padding(12)
@@ -123,7 +123,7 @@ private struct SmallButton: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.caption2)
+                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: 52, height: 50)
         }

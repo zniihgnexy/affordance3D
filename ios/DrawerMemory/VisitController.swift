@@ -78,7 +78,7 @@ final class VisitController: NSObject, ObservableObject {
     let haptics = UIImpactFeedbackGenerator(style: .medium)
 
     /// The one line at the bottom that says what to do next.
-    @Published var hint = "启动相机…"
+    @Published var hint = "Starting the camera…"
     /// Result of the last button (first visit), under the hint.
     @Published var message: String?
     @Published var markers = "A –  B –"
@@ -120,7 +120,7 @@ final class VisitController: NSObject, ObservableObject {
 
     func start() {
         guard ARWorldTrackingConfiguration.isSupported else {
-            hint = "这台设备不支持世界跟踪"
+            hint = "This device does not support world tracking"
             return
         }
         do {
@@ -132,7 +132,7 @@ final class VisitController: NSObject, ObservableObject {
             arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
             haptics.prepare()
         } catch {
-            hint = "启动失败：\(error.localizedDescription)"
+            hint = "Could not start: \(error.localizedDescription)"
         }
     }
 
@@ -181,11 +181,11 @@ final class VisitController: NSObject, ObservableObject {
     private static func problem(_ state: ARCamera.TrackingState) -> String? {
         switch state {
         case .normal: return nil
-        case .notAvailable: return "跟踪不可用"
-        case .limited(.initializing): return "正在启动跟踪：慢慢移动手机"
-        case .limited(.excessiveMotion): return "手机动得太快，慢一点"
-        case .limited(.insufficientFeatures): return "画面里可认的东西太少：把桌面和周围也拍进来"
-        case .limited: return "跟踪受限：慢慢移动手机"
+        case .notAvailable: return "Tracking not available"
+        case .limited(.initializing): return "Starting tracking: move the phone slowly"
+        case .limited(.excessiveMotion): return "The phone is moving too fast. Slow down"
+        case .limited(.insufficientFeatures): return "Too little detail in view: include the desk and its surroundings"
+        case .limited: return "Tracking limited: move the phone slowly"
         }
     }
 
@@ -205,11 +205,11 @@ extension VisitController: ARSessionDelegate {
     }
 
     nonisolated func session(_ session: ARSession, didFailWithError error: Error) {
-        let text = "AR 出错：\(error.localizedDescription)"
+        let text = "AR error: \(error.localizedDescription)"
         MainActor.assumeIsolated { self.hint = text }
     }
 
     nonisolated func sessionWasInterrupted(_ session: ARSession) {
-        MainActor.assumeIsolated { self.hint = "相机被打断" }
+        MainActor.assumeIsolated { self.hint = "Camera interrupted" }
     }
 }

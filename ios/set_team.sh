@@ -10,7 +10,7 @@ set -euo pipefail
 ios_dir="$(cd "$(dirname "$0")" && pwd)"
 config="$ios_dir/Local.xcconfig"
 
-die() { echo "错误：$*" >&2; exit 1; }
+die() { echo "Error: $*" >&2; exit 1; }
 
 # Team IDs (OU) of the valid Apple Development signing identities, one per line, without repeats.
 keychain_teams() {
@@ -27,14 +27,14 @@ keychain_teams() {
 team="${1:-}"
 if [[ -z "$team" ]]; then
   teams="$(keychain_teams)"
-  [[ -n "$teams" ]] || die "钥匙串里没有 Apple Development 证书。先在 Xcode > Settings > Accounts 登录 Apple ID，选你的账号，点 Manage Certificates，用 + 加一个 Apple Development 证书；然后重跑。也可以直接写：bash ios/set_team.sh <Team ID>"
+  [[ -n "$teams" ]] || die "no valid Apple Development certificate in the keychain. In Xcode > Settings > Accounts, sign in with your Apple ID, select the account, click Manage Certificates and add an Apple Development certificate with +; then run this again. Or give the Team ID yourself: bash ios/set_team.sh <Team ID>"
   team="$(head -1 <<<"$teams")"
   if [[ "$(wc -l <<<"$teams" | tr -d ' ')" -gt 1 ]]; then
-    echo "钥匙串里有几个 Team："; echo "$teams"
-    echo "先用第一个（${team}）。要换就运行：bash ios/set_team.sh <Team ID>"
+    echo "The keychain has several teams:"; echo "$teams"
+    echo "Using the first one (${team}). To use another: bash ios/set_team.sh <Team ID>"
   fi
 fi
-[[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "Team ID 应该是 10 位大写字母和数字：$team"
+[[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "a Team ID is 10 upper-case letters and digits: ${team}"
 
 prefix=""
 if [[ -f "$config" ]]; then
@@ -44,5 +44,5 @@ fi
 
 printf '// Written by ios/set_team.sh; git-ignored. Personal signing values for DrawerMemory.\nDEVELOPMENT_TEAM = %s\nBUNDLE_ID_PREFIX = %s\n' \
   "$team" "$prefix" > "$config"
-echo "已写 ios/Local.xcconfig：Team ${team}，App ID ${prefix}.drawermemory"
-echo "如果 Xcode 开着这个工程，关掉再打开一次，签名设置才会刷新。"
+echo "Wrote ios/Local.xcconfig: team ${team}, App ID ${prefix}.drawermemory"
+echo "If Xcode has this project open, close and reopen it so that the signing settings refresh."

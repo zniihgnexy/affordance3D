@@ -1,131 +1,175 @@
-# iPhone AR 演示 v0：抽屉状态记忆（打印标记版）
+# iPhone AR demo v0: drawer state memory (printed markers)
 
-issue AFFO-40，父 issue AFFO-7。手机是 iPhone 14（没有 LiDAR），对象是办公室白色金属柜的一个抽屉。
+Issue AFFO-40, parent issue AFFO-7. The phone is an iPhone 14 (no LiDAR); the object is one drawer of a white metal
+cabinet in the office.
 
-**它演示什么：**
-- 第 1 次来访，App 记下三样东西：
-  - 抽屉"能怎么动"，也就是滑动轴和开合范围；
-  - 抽屉当时的状态；
-  - 抽屉里面的样子。
-- 第 2 次来访，App 量出抽屉现在开了多少，用记下的轴解释这个变化，例如 "Drawer: closed → opened 23 cm"。
-- 点一下抽屉，弹出状态历史；再点一下，在抽屉所在位置半透明显示上次看到的内部。
+**What it shows:**
+- Visit 1: the app remembers three things:
+  - how the drawer can move, that is its sliding axis and travel;
+  - the state the drawer was in;
+  - what the inside looked like.
+- Visit 2: the app measures how far the drawer is open now and explains the change with the remembered axis, for
+  example "Drawer: closed → opened 23 cm".
+- Tap the drawer and its state history pops up; tap again and the inside seen last time is shown, semi-transparent,
+  where the drawer is.
 
-**v0 的做法：**
-- 抽屉靠两张打印标记来测量：A 贴在抽屉正面，B 贴在柜体上。
-- 所有量都存在 B 的坐标系里，看到 B 就等于认出了柜子。所以不需要房间地图，也不依赖跨次重新定位。
-- 画面角上一直写着 "v0: drawer measured with printed markers"。
+**How v0 does it:**
+- The drawer is measured with two printed markers: A on the drawer front, B on the cabinet body.
+- Everything is stored in B's frame, so seeing B means the cabinet is found again. No room map is needed and nothing
+  depends on relocalising between visits.
+- A corner of the screen always says "v0: drawer measured with printed markers".
 
-## 准备
+## Preparation
 
-准备工作见 AFFO-39：
-- Xcode 登录了 Apple ID，免费账号就够；
-- 手机已经和 Mac 配对，开发者模式已打开；
-- 两张标记已贴好，用的就是 `ios/markers/` 里的两张图。
+Preparation is AFFO-39:
+- Xcode signed in to an Apple ID (a free account is enough);
+- the phone paired with the Mac, with Developer Mode on;
+- both markers stuck on, printed from the two images in `ios/markers/`.
 
-装 App 之前，在 Mac 仓库副本根目录运行一次：
+Before installing the app, run once from the root of the repository on the Mac:
 
 ```bash
 bash ios/set_team.sh
 ```
 
-这个脚本从钥匙串里的 Apple Development 证书读出 Team ID（证书主题里的 OU 字段），写进 `ios/Local.xcconfig`。这个文件不进 git，所以签名不会改动任何被 git 跟踪的文件。
-- 如果脚本说钥匙串里没有证书：打开 Xcode → Settings → Accounts，选你的 Apple ID，点 Manage Certificates，用左下角的 + 加一个 Apple Development 证书，然后重跑脚本。
-- 也可以直接给出 Team ID：`bash ios/set_team.sh ABCDE12345`。
+The script reads the Team ID from the Apple Development certificate in the keychain (the OU field of the certificate's
+subject) and writes it to `ios/Local.xcconfig`. Git ignores that file, so signing changes no tracked file.
+- If the script says there is no certificate: open Xcode → Settings → Accounts, select your Apple ID, click Manage
+  Certificates, add an Apple Development certificate with the + at the bottom left, and run the script again.
+- You can also give the Team ID yourself: `bash ios/set_team.sh ABCDE12345`.
 
-## 安装方式一：一条命令
+## Install, option 1: one command
 
-在 Mac 仓库副本根目录：
+From the root of the repository on the Mac:
 
 ```bash
 bash ios/install_to_iphone.sh
 ```
 
-脚本依次做这些事：
-- 找到 Xcode；
-- 没有 `ios/Local.xcconfig` 时，先运行 `set_team.sh`；
-- 找到连着的 iPhone；
-- 编译、签名（`xcodebuild -allowProvisioningUpdates`）；
-- 安装并启动（`xcrun devicectl`）。
+The script, in order:
+- finds Xcode;
+- runs `set_team.sh` first if there is no `ios/Local.xcconfig`;
+- finds the connected iPhone;
+- builds and signs (`xcodebuild -allowProvisioningUpdates`);
+- installs and launches (`xcrun devicectl`).
 
-## 安装方式二：用 Xcode 手动安装
+## Install, option 2: by hand from Xcode
 
-1. 在终端里，到 Mac 仓库副本根目录，运行 `git pull --ff-only`。然后运行 `bash ios/set_team.sh`，只需第一次运行。
-2. 在 Finder 里双击 `ios/DrawerMemory.xcodeproj`。也可以在终端运行 `open ios/DrawerMemory.xcodeproj`。
-3. Xcode 窗口顶部中间有运行目标：左边是 "DrawerMemory"，右边是设备名。点设备名，在列表里选你的 iPhone。手机要用数据线连着，或者已经勾了 "Connect via network"。
-4. 菜单 Product → Run，或者按 ⌘R。第一次编译要一两分钟。
-5. 第一次装完，手机上会提示"未受信任的开发者"。到手机的"设置 → 通用 → VPN 与设备管理"，选你的 Apple ID，点"信任"。然后回到 Xcode 再按一次 ⌘R，或者直接点手机上的 App 图标。
+1. In Terminal, at the root of the repository on the Mac, run `git pull --ff-only`. Then run `bash ios/set_team.sh`
+   (only the first time).
+2. Double-click `ios/DrawerMemory.xcodeproj` in Finder, or run `open ios/DrawerMemory.xcodeproj` in Terminal.
+3. The run destination is at the top centre of the Xcode window: "DrawerMemory" on the left, a device name on the
+   right. Click the device name and choose your iPhone (not a simulator: a simulator has no camera, so there is no
+   AR). The phone must be connected by cable or have "Connect via network" ticked.
+4. Product → Run, or ⌘R. The first build takes a minute or two.
+5. After the first install the phone reports an untrusted developer. On the phone open Settings → General → VPN &
+   Device Management, select your Apple ID and tap Trust. Then press ⌘R again in Xcode, or tap the app icon.
 
-**注意：**
-- **不要在 Xcode 的 Signing & Capabilities 里改 Team 或 Bundle Identifier。** 在那里改了，会写进 `ios/DrawerMemory.xcodeproj`，下次 `git pull` 会冲突。
-  - 要换 Team，就运行 `bash ios/set_team.sh <Team ID>`，然后关掉工程再打开。
-  - 万一已经改了，用 `git checkout -- ios/DrawerMemory.xcodeproj` 恢复。
-- Xcode 如果提示 "Update to recommended settings"，点 "Don't Update" 或直接忽略，理由同上。
-- 免费账号装的 App 7 天后失效。到时按 ⌘R 重新装一次，或者重跑 `bash ios/install_to_iphone.sh`。手机上的记忆不会丢。
+**Notes:**
+- **Do not change the Team or the Bundle Identifier in Xcode's Signing & Capabilities.** A change there is written
+  into `ios/DrawerMemory.xcodeproj` and makes the next `git pull` conflict.
+  - To change the team, run `bash ios/set_team.sh <Team ID>`, then close and reopen the project.
+  - If you already changed it, restore it with `git checkout -- ios/DrawerMemory.xcodeproj`.
+- If Xcode offers "Update to recommended settings", click "Don't Update" or ignore it, for the same reason.
+- With a free account the installed app stops opening after 7 days. Then press ⌘R again or rerun
+  `bash ios/install_to_iphone.sh`. The memory on the phone is kept.
 
-## 三幕演示
+## The demo in three acts
 
-站在离柜子约 1 到 1.5 m 的地方，要能同时拍到 A 和 B。屏幕右上角的 `A ✓ B ✓` 表示两张标记都认到了，旁边是实时帧率。
+Start about 0.5 m from the cabinet with both A and B in view; once both are found you can step back to about 1 m.
+`A ✓ B ✓` at the top right means both markers are found; next to it is the frame rate.
 
-屏幕底部那一行字会告诉你下一步做什么。界面上只有一个主按钮，它的名字跟着步骤变。
+The line at the bottom of the screen always says what to do next. There is one main button; its name changes with the
+step.
 
-**第一幕：记住（第 1 次来访）**
-1. 首页点「第 1 次来访：记住」。
-2. 关好抽屉，按「记录：关」，拿稳半秒。
-3. 拉开抽屉，按「记录：开」。提示里会显示录到的开合量和转角。转角大于约 3° 会提示"看起来不是直线滑动"。
-4. 抽屉开着，从稍高处往下对准抽屉里面，按「拍下内部」。
-5. 关上抽屉，按「保存」。
+**Act 1: Remember (visit 1)**
+1. On the home screen tap "Visit 1: Remember".
+2. Close the drawer, press "Record: closed" and hold steady for half a second.
+3. Open the drawer and press "Record: open". The message shows the recorded travel and rotation. A rotation above
+   about 3° gives "This does not look like a straight slide".
+4. With the drawer open, point down into it from a little higher up and press "Photograph inside".
+5. Close the drawer and press "Save".
 
-想重来，就按「返回」，再进一次「第 1 次来访」。
+To start again, press "Back" and choose "Visit 1: Remember" again.
 
-**第二幕：别人动了抽屉**
+**Act 2: someone moves the drawer**
 
-另一个人拉开抽屉，拿走一件东西，抽屉就开着放在那里。这一幕不用 App。
+Another person opens the drawer, takes something out and leaves the drawer open. The app is not used in this act.
 
-**第三幕：回来（第 2 次来访）**
-1. 首页点「第 2 次来访：回来」，对准柜子。认出标记后，自动出现橙色框、沿滑动方向的箭头和标签 "Drawer: closed → opened 20 cm"。
-2. **点抽屉：** 弹出 "Drawer history" 卡片，其中一行是 "14:30 opened 20 cm — changed while away"（橙色）。
-3. **把抽屉推回去：** 标签和卡片跟着抽屉滑，数字实时变小。停稳约 1 秒后，卡片多一行 "closed"。
-4. **再点抽屉：** 透视画面出现，显示第一幕拍到的内部，被拿走的那件东西还在画面里，标签写 "Inside (seen 09:02)"。透视只在抽屉关着时画出来；抽屉开着时，卡片底部写 "See-through: on (shows when closed)"。
-5. **再点抽屉：** 卡片和透视都收起。
+**Act 3: Come back (visit 2)**
+1. On the home screen tap "Visit 2: Come back" and point at the cabinet. Once the markers are found, an orange box, an
+   arrow along the sliding direction and the label "Drawer: closed → opened 20 cm" appear.
+2. **Tap the drawer:** the "Drawer history" card pops up, with the line "14:30 opened 20 cm — changed while away" (in
+   orange).
+3. **Push the drawer back:** the label and the card slide with the drawer and the number goes down live. After about
+   1 s at rest the card gains a "closed" line.
+4. **Tap the drawer again:** the see-through picture appears. It shows the inside photographed in act 1, so the item
+   taken away is still in it, labelled "Inside (seen 09:02)". The see-through is drawn only while the drawer is
+   closed; while it is open the bottom of the card says "See-through: on (shows when closed)".
+5. **Tap the drawer again:** the card and the see-through are hidden.
 
-几点说明：
-- 点抽屉以外的地方没有反应。点中时手机轻震一下，橙框闪一下。
-- 第 2 次来访看到的变化只在这一次显示，不写回记忆。所以「回来」可以反复演练，每次都会出现 "changed while away"。
+Notes:
+- Taps outside the drawer do nothing. A tap on the drawer gives a light haptic and a flash of the orange box.
+- What visit 2 sees is shown for this visit only and is not written back to the memory, so "Come back" can be
+  rehearsed any number of times and "changed while away" appears every time.
 
-**录屏：** 按「隐藏」后，底部提示和按钮都会隐藏，卡片、标签和透视照常显示。然后用 iOS 自带的录屏录制。录完点屏幕右上角（那里什么都不显示）恢复按钮。
+**Screen recording:** press "Hide" and the hint and the buttons disappear, while the card, the labels and the
+see-through stay. Record with iOS's own screen recording. Afterwards tap the top-right corner of the screen (nothing is
+drawn there) to bring the buttons back.
 
-## 设置（齿轮）
+## Settings (gear)
 
-- **第 1 次来访：**
-  - 抽屉正面的宽和高，默认 40 × 12 cm，以标记 A 为中心。这个框也是第 2 次来访时点击的区域。
-  - 「在画面上点抽屉正面的两个角」：标记不在抽屉正面中间时用这个，点左上角和右下角，框就以点的为准。
-  - 保存时，框和记忆一起存下。
-- **第 2 次来访：** 透视画面的位置。
-  - "顶面"是默认，画在内部真实所在的位置，也就是柜子里面；
-  - "正面"直接贴在抽屉正面。
+- **Visit 1:**
+  - Width and height of the drawer front, 40 × 12 cm by default, centred on marker A. This box is also the area to tap
+    on visit 2.
+  - "Tap two corners of the drawer front on screen": use this when marker A is not in the middle of the drawer front.
+    Tap the top-left and then the bottom-right corner, and the box follows the taps.
+  - The box is saved with the memory.
+- **Visit 2:** "See-through position".
+  - "Top" is the default: the picture is drawn where the inside really is, inside the cabinet;
+  - "Front" puts it flat on the drawer front.
 
-## 常见问题
+## Troubleshooting
 
-- **第一次装完打不开，提示"未受信任的开发者"：** 在手机上打开"设置 → 通用 → VPN 与设备管理"，选你的 Apple ID，点"信任"。
-- **过了 7 天 App 打不开了：** 免费账号签的 App 只有 7 天有效。重新装一次即可，记忆文件还在。
-- **标记认不到（右上角一直是 `A –` 或 `B –`）：**
-  - 光线要够，标记要贴平、不反光；
-  - 离近一点，0.5 到 1 m；A 是 10 cm 的小标记，离得远会跟丢；
-  - 打印时要选"实际大小"，A 量出来应该是 10.0 cm。尺寸不对，量出的距离会按比例偏。
-- **数值和卷尺差得多：** 先检查标记有没有贴平；再重做第一幕，录的时候拿稳手机。
-- **点抽屉没反应：** 要点在橙色框里面或框外 5 cm 以内。框不准的话，在设置里改尺寸，或者点两个角重新标定，然后重做第一幕。
-- **想清空：** 首页的「清除记忆」会删掉手机上的记忆和照片。
+- **`set_team.sh` finds no certificate although Xcode shows one,** or Keychain Access marks the certificate as not
+  trusted: the Mac may lack Apple's current intermediate certificate. Download "Worldwide Developer Relations - G3"
+  from https://www.apple.com/certificateauthority/ and double-click it to add it to the login keychain, then rerun the
+  script.
+- **Xcode says "Cycle in dependencies between targets":** Xcode's build cache is stale. Product → Clean Build Folder
+  (⇧⌘K), then build again.
+- **After the first install the app does not open (untrusted developer):** on the phone open Settings → General → VPN &
+  Device Management, select your Apple ID and tap Trust.
+- **After 7 days the app does not open:** apps signed with a free account are valid for 7 days. Install again; the
+  memory file is kept.
+- **The camera view is black:** open the phone's own Camera app. If it is black too, the problem is the phone, not the
+  app: restart the phone and check that nothing covers the lens.
+- **A marker is not found (`A –` or `B –` at the top right):**
+  - get closer, 30 to 50 cm, and face the marker as squarely as you can; A is only 10 cm wide and is lost from far
+    away or at a steep angle;
+  - enough light; the markers flat and without glare;
+  - print at "Actual size": marker A must measure 10.0 cm. A wrong size scales every measured distance.
+- **The numbers are far from the tape measure:** check that the markers are flat, then redo act 1 holding the phone
+  steady.
+- **Tapping the drawer does nothing:** tap inside the orange box or within 5 cm of it. If the box is off, change its
+  size in Settings or tap two corners again, then redo act 1.
+- **To start from scratch:** "Clear memory" on the home screen deletes the memory and the pictures on the phone.
 
-## 文件
+## Files
 
-- `ios/DrawerMemoryCore/`：纯 Swift 的几何包，没有 ARKit。它负责：
-  - 从两个状态求滑动轴、投影出开合量、判断有没有变化、生成标签文字；
-  - 状态历史和点击循环；
-  - 快照的投影和记忆 JSON。
+- `ios/DrawerMemoryCore/`: a pure Swift geometry package, without ARKit. It does:
+  - the sliding axis from two states, the projected opening, whether anything changed, the label text;
+  - the state history and the tap cycle;
+  - the snapshot projection and the memory JSON.
 
-  测试用合成位姿，运行 `bash ios/test_core.sh`；装了 Xcode 后，这个脚本就是 `swift test`。
-- `ios/DrawerMemory/`：App 本身，用 SwiftUI、ARKit 和 RealityKit，竖屏。它在工程里是同步文件夹，在这里加 Swift 文件不用重新生成工程。
-- `ios/DrawerMemory.xcodeproj` 由 `ios/project.yml` 用 XcodeGen 2.46.0 生成。只有改了 `project.yml` 才需要在 `ios/` 里运行 `xcodegen generate`。
-- `ios/set_team.sh` 和 `ios/install_to_iphone.sh`：签名和安装。个人信息只写进被忽略的 `ios/Local.xcconfig`，仓库里只有模板 `ios/Local.xcconfig.example`。
-- `ios/markers/`：两张标记和生成它们的脚本。参考图的边长就是打印边长，A 为 0.10 m，B 为 0.15 m。
-- 手机上的文件都在 App 的 Documents 里：`memory.json`（轴、关闭位置、状态、历史事件、快照位姿）、`snapshot.jpg`、`interior.png`。这些文件不进仓库，办公室的照片和录像也不进仓库。
+  Its tests use synthetic poses: run `bash ios/test_core.sh` (with Xcode installed this is `swift test`).
+- `ios/DrawerMemory/`: the app itself, SwiftUI with ARKit and RealityKit, portrait. It is a synced folder in the
+  project, so Swift files added here need no project regeneration.
+- `ios/DrawerMemory.xcodeproj` is generated from `ios/project.yml` with XcodeGen 2.46.0. Run `xcodegen generate` in
+  `ios/` only after changing `project.yml`.
+- `ios/set_team.sh` and `ios/install_to_iphone.sh`: signing and installing. Personal values are written only to the
+  ignored `ios/Local.xcconfig`; the repository holds the template `ios/Local.xcconfig.example`.
+- `ios/markers/`: the two markers and the script that makes them. The side of each reference image is the printed side:
+  A is 0.10 m, B is 0.15 m.
+- Files on the phone are in the app's Documents: `memory.json` (axis, closed pose, state, history events, snapshot
+  pose), `snapshot.jpg`, `interior.png`. None of them goes into the repository, nor do photos or recordings of the
+  office.

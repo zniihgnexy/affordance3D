@@ -13,13 +13,13 @@ build_dir="$ios_dir/build"
 launch=1
 [[ "${1:-}" == "--no-launch" ]] && launch=0
 
-die() { echo "错误：$*" >&2; exit 1; }
+die() { echo "Error: $*" >&2; exit 1; }
 
 # 1. Xcode, even if xcode-select still points at the Command Line Tools.
 if ! xcodebuild -version >/dev/null 2>&1; then
-  [[ -d /Applications/Xcode.app ]] || die "没找到 Xcode。先在 App Store 装 Xcode 并打开一次（见 docs/iphone_ar_demo.md）。"
+  [[ -d /Applications/Xcode.app ]] || die "Xcode not found. Install Xcode from the App Store and open it once (see docs/iphone_ar_demo.md)."
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-  xcodebuild -version >/dev/null 2>&1 || die "Xcode 还不能用：打开 Xcode 一次，同意许可协议。"
+  xcodebuild -version >/dev/null 2>&1 || die "Xcode is not ready: open Xcode once and accept the licence agreement."
 fi
 echo "== $(xcodebuild -version | head -1)"
 
@@ -32,7 +32,7 @@ fi
 # 3. The connected iPhone.
 devices_json="$build_dir/devices.json"
 mkdir -p "$build_dir"
-xcrun devicectl list devices --json-output "$devices_json" >/dev/null 2>&1 || die "devicectl 列不出设备。"
+xcrun devicectl list devices --json-output "$devices_json" >/dev/null 2>&1 || die "devicectl could not list the devices."
 read -r udid name devmode < <(python3 - "$devices_json" <<'PY'
 import json, sys
 devices = json.load(open(sys.argv[1])).get("result", {}).get("devices", [])
@@ -50,27 +50,27 @@ else:
     print("- - -")
 PY
 )
-[[ "$udid" != "-" ]] || die "没找到已配对的 iPhone：用数据线连上、解锁、点「信任此电脑」，再在 Xcode 的 Window > Devices and Simulators 里等它准备好。"
-[[ "$devmode" != "disabled" ]] || die "$name 的开发者模式没开：设置 > 隐私与安全性 > 开发者模式。"
+[[ "$udid" != "-" ]] || die "no paired iPhone found: connect it with a cable, unlock it, tap \"Trust This Computer\", then wait until it is ready in Xcode's Window > Devices and Simulators."
+[[ "$devmode" != "disabled" ]] || die "Developer Mode is off on ${name}: Settings > Privacy & Security > Developer Mode."
 echo "== iPhone: $name ($udid)"
 
 # 4. Build and sign for that iPhone (registers it with the free team if needed).
-echo "== 编译和签名（第一次要几分钟）"
+echo "== Build and sign (a few minutes the first time)"
 xcodebuild -project "$ios_dir/DrawerMemory.xcodeproj" -scheme DrawerMemory -configuration Debug \
   -destination "id=$udid" -derivedDataPath "$build_dir" \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration build -quiet
 app="$build_dir/Build/Products/Debug-iphoneos/DrawerMemory.app"
-[[ -d "$app" ]] || die "编译完成但没找到 $app"
+[[ -d "$app" ]] || die "the build finished but ${app} was not found"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 
 # 5. Install and launch.
-echo "== 安装 $bundle_id"
+echo "== Install ${bundle_id}"
 xcrun devicectl device install app --device "$udid" "$app"
 if [[ "$launch" == 1 ]]; then
-  echo "== 启动"
+  echo "== Launch"
   if ! xcrun devicectl device process launch --device "$udid" "$bundle_id"; then
-    echo "启动没成功。第一次装要在手机上信任开发者：设置 > 通用 > VPN 与设备管理 > 选你的 Apple ID > 信任，然后点 App 图标打开。" >&2
+    echo "Launch failed. After the first install, trust the developer on the phone: Settings > General > VPN & Device Management > your Apple ID > Trust; then tap the app icon." >&2
     exit 2
   fi
 fi
-echo "== 好了。免费账号装的 App 7 天后失效，到时重跑：bash ios/install_to_iphone.sh"
+echo "== Done. With a free account the app stops opening after 7 days; then run again: bash ios/install_to_iphone.sh"

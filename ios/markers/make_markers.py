@@ -18,7 +18,7 @@ CM = DPI / 2.54
 A4_PX = (round(21.0 * CM), round(29.7 * CM))
 FONT = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 PALETTE = [(20, 20, 20), (200, 30, 40), (20, 90, 200), (240, 170, 0), (0, 140, 80), (120, 40, 160), (250, 110, 20)]
-MARKERS = (("A", "抽屉正面", 10.0, 7), ("B", "柜体（侧面或顶面）", 15.0, 11))
+MARKERS = (("A", "drawer front", 10.0, 7), ("B", "cabinet body (side or top)", 15.0, 11))
 
 
 def pattern(side_px: int, seed: int) -> Image.Image:
@@ -53,14 +53,14 @@ def main() -> None:
     font = ImageFont.truetype(FONT, 40)
     small = ImageFont.truetype(FONT, 34)
     d.text((round(1.2 * CM), round(0.8 * CM)),
-           "打印选“实际大小 / 100%”，不要“适合页面”。打印后量标记 A 的边长，应为 10.0 cm。", fill="black", font=small)
+           "Print at \"Actual size / 100%\", not \"Fit to page\". Then measure marker A: its side must be 10.0 cm.", fill="black", font=small)
     y = round(1.6 * CM)
     for name, where, side_cm, seed in sorted(MARKERS, key=lambda m: -m[2]):
         side_px = round(side_cm * CM)
         img = pattern(side_px, seed)
         img.resize((1000, 1000), Image.LANCZOS).save(OUT / f"marker_{name}_{int(side_cm)}cm.png")
         x = (A4_PX[0] - side_px) // 2
-        d.text((x, y), f"标记 {name}：贴在{where}，边长 {side_cm:.1f} cm（沿黑框外沿剪下）", fill="black", font=font)
+        d.text((x, y), f"Marker {name}, {side_cm:.1f} cm, for the {where}. Cut along the outer black edge.", fill="black", font=font)
         y += round(0.8 * CM)
         page.paste(img, (x, y))
         y += side_px + round(0.6 * CM)

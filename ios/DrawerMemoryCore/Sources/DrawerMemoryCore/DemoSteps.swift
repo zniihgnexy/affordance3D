@@ -23,9 +23,9 @@ public enum RevisitStage: Int, CaseIterable, Equatable {
     /// The one-line hint at the bottom of the screen.
     public var hint: String {
         switch self {
-        case .summary: return "点抽屉：查看历史"
-        case .history: return "再点：透视"
-        case .historyAndSeeThrough: return "再点：收起"
+        case .summary: return "Tap the drawer: history"
+        case .history: return "Tap again: see-through"
+        case .historyAndSeeThrough: return "Tap again: hide"
         }
     }
 }
@@ -51,12 +51,12 @@ public enum RememberStep: Equatable {
 
     public var hint: String {
         switch self {
-        case .findMarkers: return "对准柜子，让标记 A 和 B 都出现在画面里"
-        case .recordClosed: return "关好抽屉，按「记录：关」，拿稳半秒"
-        case .recordOpen: return "拉开抽屉，按「记录：开」，拿稳半秒"
-        case .takeSnapshot: return "抽屉开着，从上往下对准里面，按「拍下内部」"
-        case .save: return "关上抽屉，按「保存」"
-        case .done: return "已保存。返回首页，之后进入「回来」"
+        case .findMarkers: return "Point at the cabinet so that markers A and B are both in view"
+        case .recordClosed: return "Close the drawer, press \"Record: closed\" and hold steady for half a second"
+        case .recordOpen: return "Open the drawer, press \"Record: open\" and hold steady for half a second"
+        case .takeSnapshot: return "With the drawer open, point down into it and press \"Photograph inside\""
+        case .save: return "Close the drawer and press \"Save\""
+        case .done: return "Saved. Go back to the home screen; next time choose \"Visit 2: Come back\""
         }
     }
 
@@ -64,10 +64,10 @@ public enum RememberStep: Equatable {
     public var buttonTitle: String? {
         switch self {
         case .findMarkers, .done: return nil
-        case .recordClosed: return "记录：关"
-        case .recordOpen: return "记录：开"
-        case .takeSnapshot: return "拍下内部"
-        case .save: return "保存"
+        case .recordClosed: return "Record: closed"
+        case .recordOpen: return "Record: open"
+        case .takeSnapshot: return "Photograph inside"
+        case .save: return "Save"
         }
     }
 }

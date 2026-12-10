@@ -9,12 +9,12 @@ extension VisitController {
         guard let frame = arView.session.currentFrame, track.bothTracked, let poseA = track.poseAInB,
               let worldFromA = track.worldFromA, let worldFromB = track.worldFromB,
               let front = currentFront(worldFromA: worldFromA) else {
-            message = "要同时看到标记 A 和 B"
+            message = "Markers A and B must both be in view"
             return
         }
         let depth = SlideFit.opening(current: poseA, closed: closed, axis: axis.direction)
         guard depth >= Self.minimumSnapshotOpening else {
-            message = "抽屉拉开得太少，拉开再拍"
+            message = "The drawer is not open enough. Open it further, then take the picture"
             return
         }
         let quadInA = front.interiorQuad(axisInA: Rigid.rotation(closed).transpose * axis.direction, depth: depth)
@@ -22,26 +22,26 @@ extension VisitController {
         let intrinsics = SnapshotImaging.intrinsics(of: frame.camera)
         let quadInB = quadInA.map { Rigid.apply(poseA, toPoint: $0) }
         guard let pixels = CameraModel.projectQuad(quadInB, cameraPose: cameraInB, intrinsics: intrinsics) else {
-            message = "抽屉里面没拍全：退后一点，或从更高处往下拍"
+            message = "The inside is not fully in view: step back, or shoot from higher up"
             return
         }
         guard let image = SnapshotImaging.cgImage(from: frame.capturedImage),
               let inside = SnapshotImaging.rectify(image, corners: pixels),
               let jpeg = SnapshotImaging.jpeg(image), let png = SnapshotImaging.png(inside) else {
-            message = "图片处理失败，再拍一次"
+            message = "Could not process the picture. Take it again"
             return
         }
         do {
             try store.write(jpeg, to: MemoryStore.snapshotFile)
             try store.write(png, to: MemoryStore.interiorFile)
         } catch {
-            message = "图片保存失败：\(error.localizedDescription)"
+            message = "Could not save the picture: \(error.localizedDescription)"
             return
         }
         remember.snapshot = SnapshotRecord(
             imageFile: MemoryStore.snapshotFile, interiorFile: MemoryStore.interiorFile, intrinsics: intrinsics,
             cameraPoseInB: cameraInB, poseAInB: poseA, opening: depth, interiorQuadInA: quadInA, takenAt: Date())
-        message = String(format: "已拍下抽屉内部（拉开 %.0f cm）", depth * 100)
+        message = String(format: "Picture of the inside taken (open %.0f cm)", depth * 100)
     }
 
     /// Saves memory.json with the axis, the closed pose, the state now and the history of this visit.
@@ -50,7 +50,7 @@ extension VisitController {
               let up = remember.upInB, let closedAt = remember.closedAt, let openAt = remember.openAt else { return }
         guard track.isATracked, let pose = track.poseAInB, let worldFromA = track.worldFromA,
               let front = currentFront(worldFromA: worldFromA) else {
-            message = "先让相机看到标记 A"
+            message = "Point the camera at marker A first"
             return
         }
         let now = Date()
@@ -66,10 +66,10 @@ extension VisitController {
         do {
             try store.save(memory: record)
         } catch {
-            message = "保存失败：\(error.localizedDescription)"
+            message = "Could not save: \(error.localizedDescription)"
             return
         }
         remember.saved = true
-        message = "抽屉现在" + (SlideFit.isClosed(opening) ? "关着" : String(format: "开着 %.0f cm", opening * 100))
+        message = "Saved. The drawer is now " + (SlideFit.isClosed(opening) ? "closed" : String(format: "open %.0f cm", opening * 100))
     }
 }

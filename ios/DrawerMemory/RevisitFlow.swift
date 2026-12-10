@@ -2,7 +2,7 @@ import ARKit
 import DrawerMemoryCore
 import Foundation
 
-/// Second visit ("回来"): seeing marker B finds the cabinet again; the drawer is measured against the memory.
+/// Second visit ("Come back"): seeing marker B finds the cabinet again; the drawer is measured against the memory.
 /// Tapping the drawer cycles summary → history → history with see-through → summary.
 extension VisitController {
     /// A tap within this distance of the drawer front (metres) counts as a tap on the drawer.
@@ -11,7 +11,7 @@ extension VisitController {
     func prepareRevisit() {
         do {
             guard let loaded = try store.loadMemory() else {
-                hint = "还没有记忆：先做第 1 次来访"
+                hint = "No memory yet: do visit 1 first"
                 return
             }
             memory = loaded
@@ -22,7 +22,7 @@ extension VisitController {
                 applyPlacement()
             }
         } catch {
-            hint = "记忆读不出来：\(error.localizedDescription)"
+            hint = "Could not read the memory: \(error.localizedDescription)"
         }
     }
 
@@ -35,7 +35,7 @@ extension VisitController {
         do {
             try overlay.setSeeThrough(quadInA: quad, image: interiorImage)
         } catch {
-            hint = "透视画面做不出来：\(error.localizedDescription)"
+            hint = "Could not make the see-through picture: \(error.localizedDescription)"
         }
     }
 
@@ -55,7 +55,7 @@ extension VisitController {
         guard let memory else { return }
         if track.isBTracked && !hasSeenCabinet { hasSeenCabinet = true }
         guard let pose = track.poseAInB, let worldFromB = track.worldFromB else {
-            setIfChanged(\.hint, trackingProblem ?? (hasSeenCabinet ? "对准抽屉上的标记 A" : "正在找柜子（标记 B）…"))
+            setIfChanged(\.hint, trackingProblem ?? (hasSeenCabinet ? "Point at marker A on the drawer" : "Looking for the cabinet (marker B)…"))
             overlay.update(worldFromA: nil, worldFromB: nil, arrow: nil, up: Vec3(0, 1, 0), seeThroughVisible: false)
             setIfChanged(\.labels, [])
             setIfChanged(\.card, nil)
