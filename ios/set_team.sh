@@ -31,7 +31,7 @@ if [[ -z "$team" ]]; then
   team="$(head -1 <<<"$teams")"
   if [[ "$(wc -l <<<"$teams" | tr -d ' ')" -gt 1 ]]; then
     echo "钥匙串里有几个 Team："; echo "$teams"
-    echo "先用第一个（$team）。要换就运行：bash ios/set_team.sh <Team ID>"
+    echo "先用第一个（${team}）。要换就运行：bash ios/set_team.sh <Team ID>"
   fi
 fi
 [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "Team ID 应该是 10 位大写字母和数字：$team"
@@ -44,5 +44,5 @@ fi
 
 printf '// Written by ios/set_team.sh; git-ignored. Personal signing values for DrawerMemory.\nDEVELOPMENT_TEAM = %s\nBUNDLE_ID_PREFIX = %s\n' \
   "$team" "$prefix" > "$config"
-echo "已写 ios/Local.xcconfig：Team $team，App ID $prefix.drawermemory"
+echo "已写 ios/Local.xcconfig：Team ${team}，App ID ${prefix}.drawermemory"
 echo "如果 Xcode 开着这个工程，关掉再打开一次，签名设置才会刷新。"
