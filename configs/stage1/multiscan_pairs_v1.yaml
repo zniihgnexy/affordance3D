@@ -1,0 +1,105 @@
+# Stage 1b (issue AFFO-29, plan of 2026-11-30): MultiScan scan pairs and the same part in both scans. Real data for
+# the stage-2 test of the explanation ladder (AFFO-30): which doors, drawers, windows and lids changed state between
+# two scans of one real scene, and by how much. CPU only.
+#
+#   source scripts/remote/env.sh       # plus a Hugging Face login that can read the gated dataset (not in the repo)
+#   python scripts/multiscan_pairs.py --config configs/stage1/multiscan_pairs_v1.yaml --stage <stage>
+#   stages in order: fetch pairs match audit stats sample mesh mesh_state figure, then (after the hand check) verdict
+#
+# Fixed before the run; a different setting needs a new config name.
+#
+# Data: 3dlg-hcvc/MultiScan on the Hugging Face hub, gated, CC BY-NC 4.0 (non-commercial). Neither the data nor images
+# drawn from it enter the repository. Download approved by the project lead up to about 45 GB (2026-11-30, "2a");
+# only annotations, alignment files and the meshes of the hand-checked pairs are read, by HTTP range requests.
+#
+# The matching rule was designed after reading the annotations of the development scenes (dev_scenes: the first five
+# scenes, 4 scan pairs). Seen there: same part in two scans after alignment within 4.1 deg (axis), 8.5 cm (axis
+# line) and 35 cm (origin along the axis); doors hung on one hinge line with opposite axes; stacked doors on one hinge
+# line; the origin of a sliding part does not move with its state. The development scenes are left out of the check.
+#
+# The rule (affordance3d/multiscan/pairing.py): same articulation type and part category; signed axis angle, distance
+# between the axis lines and origin offset along the axis each within its gate; cost = sum of distance / scale;
+# greedy one-to-one matching, the allowed pair of least cost first; a match is ambiguous when a rival candidate of
+# either part costs less than ambiguity_margin more.
+#
+# A part "changed" when |state_b - state_a| >= the primary threshold: 10 deg or 3 cm, the error bound of gate G1
+# (smaller changes cannot be told apart from G1's allowed error). Secondary: 0.35 rad or 8 cm, the smallest change
+# stage 1a generates.
+#
+# Hand check (acceptance criterion 3): 30 part pairs drawn with the seed, 15 changed and 15 unchanged (changed ones
+# over-represented on purpose: they are the harder case and the ones G1 uses), from scenes outside the development
+# scenes, at most one per scan pair. Each is drawn from the same two cameras in both scans (scan b moved into scan a's
+# frame), the part tinted, the axis drawn. A row is RIGHT when the tinted part is the same physical part in both scans
+# (same piece of furniture, same door/drawer/window/lid at the same place); WRONG when it is another part; UNCLEAR when
+# the pictures do not allow a decision (counts as not right). Pass: at least 95% right, that is 29 or 30 of 30.
+# Separately (evidence for what `state` means, not part of the pass rule): the state is CONSISTENT when a part with
+# state about 0 looks closed and the drawn pose agrees with the two states, INCONSISTENT otherwise.
+#
+# Expectations (written before the run; the comment on AFFO-29 reports each):
+#   E1  117 scenes, 273 scans; 101 scenes with at least two scans; 156 consecutive scan pairs; the listing equals
+#       scans/scans.txt; every scan of a scene is aligned to one root scan
+#   E2  annotations, alignment and scene files of all 273 scans: under 0.1 GB; meshes of the checked pairs: under
+#       2 GB; everything far below the approved 45 GB
+#   E3  at least 90% of the articulations of each scan matched (a prediction, not a pass rule)
+#   E4  changed parts (primary threshold): about 400 to 700 (4 development pairs had about 15). Fewer than 100 means
+#       MultiScan cannot carry the main table, and the comment says so
+#   E5  hand check: at least 29 of 30 right
+#   E6  `state`: the joint coordinate measured from the closed pose (closed = 0), radians or metres, range absolute
+#       [0, max] (not relative to the current state, as the documentation says); field checks hold for at least 99%
+#       of the articulations; on the meshes of the checked pairs the measured change is within 10 deg or 3 cm of the
+#       annotated one for at least 80% of the changed parts
+name: multiscan_pairs_v1
+outputs: runs/stage1
+data_dir: data/multiscan          # on the NAS; shared with later stages; never committed
+dataset:
+  revision: c62c9aad850a8638ac3e42605926a65707600125   # 3dlg-hcvc/MultiScan, last modified 2025-08-07
+  scan_list_file: scans/scans.txt
+fetch:
+  annotation_suffixes: [".json"]  # in a scan's zip: <scan>.annotations.json, <scan>.align.json, <scan>.json
+  mesh_suffixes: [".ply"]         # <scan>.ply: vertices, colours, per-face objectId and partId
+  workers: 6
+  attempts: 8
+  small_read_bytes: 16384
+  budget_gb: 45
+dev_scenes: [scene_00000, scene_00001, scene_00002, scene_00003, scene_00004]
+match:
+  same_category: true
+  signed_axis: true
+  gates: {angle_deg: 15.0, perp_m: 0.15, along_m: 0.5}
+  scales: {angle_deg: 5.0, perp_m: 0.05, along_m: 0.15}
+  ambiguity_margin: 1.0
+changed:
+  primary: {rotation_rad: 0.174533, translation_m: 0.03}
+  secondary: {rotation_rad: 0.35, translation_m: 0.08}
+state:
+  closed_threshold: 0.1           # the documentation: parts with state < 0.1 are closed
+  mesh_tolerance: {rotation_deg: 10.0, translation_m: 0.03}
+  min_radius_m: 0.05              # a rotation is not measured when the part's centroid is this close to its axis
+  min_agreeing_share: 0.8
+stats:
+  min_changed_for_main_table: 100
+  histogram_edges:
+    rotation: [10, 20, 30, 45, 60, 90, 120]   # degrees
+    translation: [3, 5, 10, 20, 30, 50]       # centimetres
+check:
+  seed: 29
+  changed: 15
+  unchanged: 15
+  one_per_pair: true
+  pass_share: 0.95
+  judgements: configs/stage1/multiscan_pairs_v1_check.json
+  figure:
+    panel_width: 380
+    panel_height: 285
+    fov_deg: 60
+    elevation_deg: 20
+    second_view_deg: 50
+    distance_factor: 1.3          # camera distance = factor x part size + offset, clipped to distance_m
+    distance_offset_m: 0.9
+    distance_m: [1.2, 4.0]
+    crop_factor: 1.2              # mesh vertices farther than this x camera distance from the part are left out
+    splat_px: 2                   # each vertex drawn as a 5 x 5 pixel square
+    axis_back_m: 0.3
+    axis_forward_m: 0.8
+    rows_per_page: 5
+    jpeg_quality: 88

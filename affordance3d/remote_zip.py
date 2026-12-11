@@ -101,11 +101,16 @@ def http_range(url: str, first: int, last: int, attempts: int = ATTEMPTS) -> byt
     raise RuntimeError(f"{url}: bytes {first}-{last} could not be fetched in {attempts} attempts")
 
 
-def member_names(reader: RangeReader) -> list[str]:
-    """Names of the files in the archive (fetches only the directory at its end)."""
+def member_infos(reader: RangeReader) -> list[zipfile.ZipInfo]:
+    """The file entries of the archive, with their sizes (fetches only the directory at its end)."""
     reader.prefetch(reader._size - reader._small_read * 4, reader._size - 1)
     with zipfile.ZipFile(reader) as archive:
-        return [info.filename for info in archive.infolist() if not info.is_dir()]
+        return [info for info in archive.infolist() if not info.is_dir()]
+
+
+def member_names(reader: RangeReader) -> list[str]:
+    """Names of the files in the archive (fetches only the directory at its end)."""
+    return [info.filename for info in member_infos(reader)]
 
 
 def _extract_one(reader: RangeReader, name: str, dest: Path) -> bool:
