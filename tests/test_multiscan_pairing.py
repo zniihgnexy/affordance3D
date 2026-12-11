@@ -135,6 +135,24 @@ def test_part_table_format_json_and_csv(tmp_path: Path) -> None:
     assert flat[0]["origin_a_y"] == "2.0" and flat[0]["range_a_max"] == "1.57" and "axis_b_z" in flat[0]
 
 
+def test_matcher_output_writes_as_plain_json(tmp_path: Path) -> None:
+    # the matcher works on numpy arrays; its flags and costs must come out as plain Python values
+    scan_a = [joint(1, (0.0, 0.0, 0.0)), joint(2, (4.0, 0.0, 0.0))]
+    scan_b = [joint(3, (0.0, 0.0, 0.01), state=0.5), joint(4, (0.0, 0.0, 0.08))]
+
+    matches, unmatched = P.match_joints(scan_a, scan_b, RULE)
+    rows = [P.match_row("scene_00010_00", "scene_00010_01", scan_a[m["i"]], scan_b[m["j"]], m, CHANGED)
+            for m in matches]
+    lost = [P.unmatched_row("scene_00010_00", "scene_00010_01", (scan_a if u["side"] == "a" else scan_b)[u["k"]], u)
+            for u in unmatched]
+    write_table(rows, tmp_path, "part_matches")
+    write_table(lost, tmp_path, "unmatched")
+
+    back = json.loads((tmp_path / "part_matches.json").read_text())
+    assert back[0]["ambiguous"] is True and back[0]["changed"] is True and isinstance(back[0]["second_cost"], float)
+    assert {u["reason_code"] for u in json.loads((tmp_path / "unmatched.json").read_text())} == {"taken", "gates"}
+
+
 def _rows(n_changed: int, n_steady: int) -> list[dict]:
     rows = []
     for k in range(n_changed + n_steady):

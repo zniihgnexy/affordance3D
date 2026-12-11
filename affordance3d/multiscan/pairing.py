@@ -124,12 +124,12 @@ def match_joints(joints_a: list[Joint], joints_b: list[Joint], rule: dict) -> tu
     pairs = _greedy(cost, allowed)
     matches = []
     for i, j in pairs:
-        rivals = [cost[i, k] for k in range(m) if k != j and allowed[i, k]]
-        rivals += [cost[k, j] for k in range(n) if k != i and allowed[k, j]]
+        own = float(cost[i, j])
+        rivals = [float(cost[i, k]) for k in range(m) if k != j and allowed[i, k]]
+        rivals += [float(cost[k, j]) for k in range(n) if k != i and allowed[k, j]]
         second = min(rivals) if rivals else None
-        matches.append({"i": i, "j": j, **geometry[i][j], "cost": float(cost[i, j]),
-                        "second_cost": None if second is None else float(second),
-                        "ambiguous": second is not None and second - cost[i, j] < rule["ambiguity_margin"]})
+        matches.append({"i": i, "j": j, **geometry[i][j], "cost": own, "second_cost": second,
+                        "ambiguous": second is not None and second - own < rule["ambiguity_margin"]})
     matched_a, matched_b = {i for i, _ in pairs}, {j for _, j in pairs}
     unmatched = [{"side": "a", "k": i, **_reason(i, "a", geometry, allowed, joints_b, rule)}
                  for i in range(n) if i not in matched_a]
