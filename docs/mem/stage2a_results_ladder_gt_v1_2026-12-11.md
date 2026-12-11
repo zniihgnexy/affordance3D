@@ -172,7 +172,7 @@ Only RoboCasa so far; MultiScan is pending.
 
 | | Prediction | Result | Held |
 |---|---|---|---|
-| P1 | Ladder >= 85% on changed parts (generous); triad <= 30% | 100.0%; 18.5%. The triad called all 98 doors "removed" (+ added), and of the 37 drawers 25 "modified", 10 "added", 2 "removed" | yes (the remark "drawers become added" held for 10 of 37 drawers) |
+| P1 | Ladder >= 85% on changed parts (generous); triad <= 30% | 100.0%; 18.5%. The triad called 81 of the 98 revolute parts "removed", 10 "modified" and 7 "added"; of the 37 prismatic parts, 19 "removed", 15 "modified" and 3 "added" | yes (the side remark "drawers become added" did not hold: 3 of 37) |
 | P2 | G1 passes; medians <= 3 deg and <= 1 cm | +81.5 points; 0.5 deg, 0.6 cm | yes |
 | P3 | SceneDiff rule between triad and ladder (generous); strict <= 10% | 47.4%; strict 0.0% | yes |
 | P4 | Latest frame wins deletes >= 50% of changed parts; ladder <= 5%; all methods <= 1% of unchanged parts | 74.1%; 0.0%; 0.0% for all | yes |
