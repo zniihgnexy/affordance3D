@@ -5,7 +5,8 @@ md(r"""
 ## 3. What the memory stores, in 3D (C1)
 
 One simulated kitchen (RoboCasa, stage-1a pair 85) at its first visit, built from the 120 depth frames of the walk
-with the ladder's own loader. The coloured points are only context. What the ladder reasons about is the layer on top
+with the ladder's own loader. It is the example the notebook follows: section 5 shows its second visit and section 6
+its AR readout. The coloured points are only context. What the ladder reasons about is the layer on top
 of them:
 - every **door** with its hinge axis and how far it can swing (orange);
 - every **drawer** with its slide direction and range (blue);

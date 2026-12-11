@@ -14,6 +14,8 @@ A week's content goes into the notebook of the week it covers (the week-1 summar
 opens the week-1 notebook). Notes from the project lead go into the "✏️ 你的批注" cell of the current week's notebook;
 before rebuilding a week's notebook, carry any text written there into its builder first.
 
+**How a notebook shows results (project lead, 11 December).** One example explained clearly and in detail beats many small pictures side by side. Each section follows one example all the way and explains every element of its figure; the example is picked by a rule (for instance the median case), not by eye; charts are the totals behind that example; other examples go to the appendix or are only pointed to, never into a grid of thumbnails. Every week's notebook sits with the others in `report/` (`docs/HANDOVER.md`, section 10, items 7 and 12).
+
 ## The builders
 
 Each script writes one notebook from scratch (cells only, no outputs); run it, then execute the notebook:

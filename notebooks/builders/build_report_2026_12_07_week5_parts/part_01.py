@@ -10,6 +10,10 @@ notebook when it is rebuilt. Weeks 3 and 4 have no notebook; their decisions are
 **How to read the 3D figures:** drag to turn, scroll to zoom, click a legend entry to hide that layer; buttons above a
 figure switch views. Figures from the simulator are drawn from its ground truth unless they say "ladder".
 
+**One example, told in full** (your rule of 11 Dec): the notebook follows one kitchen, RoboCasa pair 85, through the
+memory (section 3), its second visit (section 5) and its AR readout (section 6). The MultiScan caveat is shown on one
+door (section 7). The charts of section 4 are the totals behind the example.
+
 ## Summary
 - **Kill test G1 passed on RoboCasa (11 Dec, issue AFFO-30).** Between two visits of the same simulated kitchen,
   135 doors and drawers changed state. The explanation ladder explained all 135 as "this part moved along its
@@ -86,6 +90,7 @@ Your decisions this week, in your words:
 | 10 Dec | release the kill test G1 (AFFO-30); generator v3 waits | "1 放行" · "3 暂时稍等" |
 | 10 Dec | iPhone demo accepted | "相差不超过 2 cm确认误差不是很大" |
 | 11 Dec | release MultiScan (AFFO-29) with the Hugging Face login already on the server; no token copied | "按第一种办法放行 AFFO-29" |
+| 11 Dec | how results are shown: one example explained in full, not many small pictures side by side; every week's notebook sits with the others in `report/` | "明确且详细的讲好一个例子的visualization比很多个小图像并列要好得多" |
 """)
 
 code(r"""

@@ -1,4 +1,5 @@
-"""Charts of the stage-2a kill test G1 (issue AFFO-30, config ladder_gt_v1) for the week-5 notebook.
+"""Charts of the stage-2a kill test G1 (issue AFFO-30, config ladder_gt_v1) and the one-door figure of stage 1b
+(AFFO-29, MultiScan) for the week-5 notebook.
 
 Everything is read from runs/stage2/ladder_gt_v1/ (summary.json and the per-pair records in pairs/), which the run
 wrote; nothing is recomputed except the per-part state errors, which use the run's own metric
@@ -230,36 +231,70 @@ def error_figure(run: Run) -> go.Figure:
 MULTISCAN = "runs/stage1/multiscan_pairs_v1"
 
 
-def multiscan_figure(root: Path) -> tuple[go.Figure, dict, dict]:
-    """The changed parts of the MultiScan scan pairs, and how far the dataset's own state annotation is from the state
-    measured on the meshes (the changed rotating parts of the hand check). Returns the figure, stats.json and the
-    mesh-check summary."""
+def multiscan_numbers(root: Path) -> tuple[dict, dict]:
+    """stats.json and state_mesh_check.json of stage 1b (AFFO-29)."""
     folder = root / MULTISCAN
-    stats = json.loads((folder / "stats.json").read_text())
-    mesh = json.loads((folder / "state_mesh_check.json").read_text())
-    fig = make_subplots(rows=1, cols=3, horizontal_spacing=0.08, subplot_titles=(
-        f"Rotating parts that changed: {stats['by_type']['rotation']['changed']}",
-        f"Sliding parts that changed: {stats['by_type']['translation']['changed']}",
-        "Dataset annotation vs state measured on the mesh"))
-    for col, (key, unit, colour) in enumerate((("rotation", "°", "#e8743b"), ("translation", "cm", "#2f6db5")), start=1):
-        t = stats["by_type"][key]
-        bins = t["abs_change_histogram"]
-        labels = [f"{b['from']}–{b['to']}" if b["to"] is not None else f"≥ {b['from']}" for b in bins]
-        fig.add_bar(x=labels, y=[b["count"] for b in bins], marker_color=colour, showlegend=False, row=1, col=col,
-                    hovertemplate="%{x} " + unit + ": %{y} parts<extra></extra>")
-        fig.update_xaxes(title=f"change between the two scans ({unit}); median {t['abs_change_quantiles']['p50']:.1f}",
-                         row=1, col=col)
-        fig.update_yaxes(title="parts", row=1, col=col)
-    errors = sorted(abs(p["error_readable"]) for p in mesh["parts"] if p["joint_type"] == "rotation" and p["changed"]
-                    and p["error_readable"] is not None)
-    x, y = _ecdf(errors)
-    fig.add_scatter(x=np.maximum(x, 0.1), y=y, mode="lines", line=dict(color="#8d5bb5", width=3, shape="hv"),
-                    name="changed rotating parts of the hand check", showlegend=False, row=1, col=3)
-    fig.add_vline(x=10, line=dict(color="#c0392b", dash="dash"), row=1, col=3)
-    fig.add_annotation(x=1, y=12, text="G1 door line: 10°", showarrow=False, xanchor="left", font=dict(color="#c0392b"),
-                       row=1, col=3)
-    fig.update_xaxes(type="log", title=f"|annotation − mesh| (°, log); median {np.median(errors):.1f}°", row=1, col=3)
-    fig.update_yaxes(title="share of parts (%)", range=[0, 102], row=1, col=3)
-    _style(fig, f"MultiScan, stage 1b: {stats['changed']} parts changed state across {stats['scan_pairs']} scan "
-                f"pairs; the annotation alone is already off by a median {np.median(errors):.1f}°", 430)
-    return fig, stats, mesh["summary"]
+    return json.loads((folder / "stats.json").read_text()), json.loads((folder / "state_mesh_check.json").read_text())
+
+
+def median_door(mesh: dict) -> dict:
+    """The changed rotating part of the hand check whose annotation error is the median one (105 parts: the 53rd).
+    The example is picked by this rule, not by eye."""
+    doors = sorted((p for p in mesh["parts"] if p["joint_type"] == "rotation" and p["changed"]
+                    and p.get("error_readable") is not None), key=lambda p: abs(p["error_readable"]))
+    return doors[len(doors) // 2]
+
+
+def _arc(radius: float, a0: float, a1: float, n: int = 48) -> tuple[np.ndarray, np.ndarray]:
+    t = np.linspace(a0, a1, n)
+    return radius * np.cos(t), radius * np.sin(t)
+
+
+def door_figure(door: dict, tolerance_deg: float) -> go.Figure:
+    """One MultiScan door seen along its annotated hinge axis (from above): where the dataset's annotation says it
+    turned between the two scans, and where the centre of its mesh points actually turned.
+
+    Angles are the annotation's (0 = closed). The measured door is drawn at the scan-1 annotated state plus the turn
+    measured on the meshes (affordance3d.multiscan.state_audit.measured_delta), so the two scan-2 doors differ by
+    exactly the error that the hand check reports."""
+    a1, a2 = door["state_a"], door["state_a"] + door["delta"]
+    am = door["state_a"] + door["measured"]
+    r1, r2 = door["radius_m"]
+    width = 2 * max(r1, r2)  # the centre of a flat door lies at half its width from the hinge
+    tol, deg = np.radians(tolerance_deg), np.degrees
+    fig = go.Figure()
+    x, y = _arc(width * 1.12, a2 - tol, a2 + tol)
+    fig.add_scatter(x=[0, *x, 0], y=[0, *y, 0], fill="toself", fillcolor="rgba(47,109,181,0.13)", line=dict(width=0),
+                    name=f"within {tolerance_deg:.0f}° of the annotation (G1's door line)", hoverinfo="skip")
+
+    def leaf(angle: float, colour: str, dash: str, name: str, w: float = 7) -> None:
+        fig.add_scatter(x=[0, width * np.cos(angle)], y=[0, width * np.sin(angle)], mode="lines", name=name,
+                        line=dict(color=colour, width=w, dash=dash), hoverinfo="name")
+
+    if abs(a1) > 1e-6:
+        leaf(0.0, "#bbbbbb", "dot", "closed (the annotation's zero)", 3)
+    leaf(a1, "#555555", "solid", f"scan 1: the annotation says {deg(a1):.0f}°" + (" (closed)" if abs(a1) < 1e-6 else ""))
+    leaf(a2, "#2f6db5", "dash", f"scan 2, annotation: turned {deg(door['delta']):+.1f}°")
+    leaf(am, "#e8743b", "solid", f"scan 2, measured on the mesh: turned {deg(door['measured']):+.1f}°")
+    fig.add_scatter(x=[r1 * np.cos(a1), r2 * np.cos(am)], y=[r1 * np.sin(a1), r2 * np.sin(am)], mode="markers",
+                    marker=dict(size=13, color=["#555555", "#e8743b"], line=dict(color="white", width=2)),
+                    name="centre of the door's mesh points in each scan (what the check measures)", hoverinfo="name")
+    x, y = _arc(width * 0.78, am, a2)
+    fig.add_scatter(x=x, y=y, mode="lines", line=dict(color="#c0392b", width=4), name="the gap", hoverinfo="skip")
+    mid = (am + a2) / 2
+    fig.add_annotation(x=width * 0.95 * np.cos(mid), y=width * 0.95 * np.sin(mid), showarrow=False,
+                       text=f"<b>{abs(door['error_readable']):.1f}°</b>", font=dict(size=20, color="#c0392b"))
+    x, y = _arc(width * 0.32, a1, am)
+    fig.add_scatter(x=x, y=y, mode="lines", line=dict(color="#e8743b", width=2), showlegend=False, hoverinfo="skip")
+    fig.add_scatter(x=[0], y=[0], mode="markers", marker=dict(size=16, color="#111", symbol="circle"),
+                    name="hinge (the annotated axis, seen end-on)", hoverinfo="name")
+    span = width * 1.2
+    fig.update_layout(
+        height=560, font=FONT, plot_bgcolor="#fbfaf7", paper_bgcolor="white", margin=dict(l=10, r=10, t=70, b=10),
+        title=dict(x=0.01, font=dict(size=15), text=(
+            f"One real door, told in full: {door['scan_a']} → {door['scan_b']}, {door['label_a']}, seen from above "
+            f"the hinge")),
+        xaxis=dict(visible=False, range=[-0.25 * span, span]),
+        yaxis=dict(visible=False, range=[-0.25 * span, span], scaleanchor="x"),
+        legend=dict(x=0.01, y=0.99, xanchor="left", yanchor="top", bgcolor="rgba(255,255,255,0.9)"))
+    return fig

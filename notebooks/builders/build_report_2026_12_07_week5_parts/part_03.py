@@ -2,10 +2,11 @@
 # run in order by that builder, with md() and code() in scope.
 
 md(r"""
-## 5. Revisits in 3D: what the ladder said, unit by unit
+## 5. One revisit told in full: pair 85
 
-The same kitchen at its second visit. Three buttons: **the ladder's explanation** (default), **visit 1** (the memory)
-and **visit 2** (what the camera saw).
+The same kitchen as section 3, at its second visit. Between the visits a drawer slid out, a shaker moved across the
+room and a cucumber was removed; a dishwasher door was open both times. Three buttons: **the ladder's explanation**
+(default), **visit 1** (the memory) and **visit 2** (what the camera saw).
 - **Blue:** a unit as the memory had it.
 - **Orange:** the same points moved by the ladder's explanation.
 - **Green:** that unit's real second-visit points, from the simulator, drawn only so you can check by eye.
@@ -20,26 +21,30 @@ display(Markdown("\n".join(f"- {line}" for line in W3.explanations(VIEW_85))))
 """)
 
 md(r"""
-In pair 85 the drawer and the shaker are explained correctly. The ladder slid the drawer along its axis (L1) and
-moved the shaker 4 m in 6 degrees of freedom (L2). The cucumber was removed, but something of similar size appeared
-elsewhere, so the ladder read it as a move. That is one of the ladder's own 5 errors in section 4.
+**How the ladder reached each answer.** For every unit it tries the cheapest story first, and each story pays for
+its degrees of freedom:
+- **Drawer: L1, one number.** It slid 28.9 cm along its known axis (truth 29.1 cm). One number explains its points,
+  so the ladder stops there.
+- **Shaker: L2, six numbers.** An object has no joint, so L1 cannot apply. A rigid move of 4.0 m fits the points
+  that appeared on the far side of the room.
+- **Cucumber: L2, wrong.** It was removed (an L3 story). Something of similar size appeared elsewhere in the room,
+  and one 6-number move costs less than "removed" plus "added", so the ladder called it a move. This is one of the
+  ladder's own 5 errors in section 4.
+- **Dishwasher door: L0, no change.** Its θ is the same at both visits, so there is nothing to explain, even though
+  the door stands open. It is not in the figure (only units that changed, or were said to change, are drawn); it is
+  marked on the first AR frame below.
+
+A second pair, showing the most common object error, is in the appendix.
 """)
 
 code(r"""
-VIEW_169 = W3.load_view(ROOT, "pair_0169")
-fig = W3.revisit_figure(VIEW_169, "Pair 169, visit 2: a door swung, a drawer slid, and a small object moved")
-fig.show()
-display(Markdown("\n".join(f"- {line}" for line in W3.explanations(VIEW_169))))
-""")
-
-md(r"""
-Pair 169 shows the typical failure. The door and the drawer are right, but the small moved object stays at its old
-place in the memory, and its new place is reported as a new object. It is one of the 8 moved objects that stay wrong
-even with true registration. The run's write-up traces them to old places that vanished only in part, which happens
-with thin or low objects.
-""")
-
-code(r"""
+units85 = {u["name"]: u for u in PAIRS["pair_0085"]["methods"]["ladder"]["units"]}
+drawer, shaker, cucumber, dishwasher = (units85[k] for k in ("stack_1_island_group_1_1_slidejoint", "obj_00", "obj_03",
+                                                             "dishwasher_1_main_group_1_door_joint"))
+assert (drawer["via"], round(abs(drawer["delta"]) * 100, 1), round(abs(drawer["gt_delta"]) * 100, 1)) == ("L1", 28.9, 29.1)
+assert (shaker["via"], shaker["gt"], shaker["generous"]) == ("L2", "moved", "moved")
+assert (cucumber["via"], cucumber["gt"], cucumber["generous"]) == ("L2", "removal", "moved")
+assert (dishwasher["via"], dishwasher["gt"], dishwasher["generous"]) == ("L0", "unchanged", "unchanged")
 conf = S["ladder"]["attribution"]["generous"]["confusion"]["unchanged"]
 assert sum(conf.values()) == 10236 and sum(v for k, v in conf.items() if k != "unchanged") == 5
 assert S["ladder"]["deletions"]["parts_deleted"] == 0
@@ -54,55 +59,36 @@ print("section 4 and 5 numbers checked")
 md(r"""
 ## 6. Readouts: AR and the iPhone (C3)
 
-### 6.1 The AR clips of AFFO-37, as stills
+### 6.1 The same pair through the AR readout
 
-These are drawn from simulator truth: they show what the readout looks like, not what the method found. Each
-caption adds what the ladder read for the same part this week.
+Pair 85 again, one large frame at a time (buttons above the frame). The frames were drawn from simulator truth
+(AFFO-37 and 7 Dec). Each caption puts the ladder's reading of the same thing beside the truth.
+1. **What changed:** the marks on the frame, one line each.
+2. **Restore the drawer:** the arrow is the drawer's one number θ, so drawing it from the ladder changes it by 0.2 cm.
+3. **Find the shaker:** the arrow ends where the ladder's 6-number move puts the shaker: on the truth, 0.00 m
+   apart.
+
+The labels on frame 1 are in Chinese (it was made on 3 Dec); the caption translates them.
 """)
 
 code(r"""
-demo = json.loads((ROOT / "report/assets/ar_demo/values.json").read_text())
-xray = json.loads((ROOT / "report/assets/ar_demo/values_xray.json").read_text())
-
-def ladder_note(pair_name):
-    notes = []
-    for u in PAIRS[pair_name]["methods"]["ladder"]["units"]:
-        if u["gt"] != "part_state" or u["delta"] is None:
-            continue
-        scale, unit = (100, " cm") if u["joint_type"] == "prismatic" else (180 / np.pi, "°")
-        notes.append(f"{u['via']} {abs(u['delta']) * scale:.1f}{unit} (truth {abs(u['gt_delta']) * scale:.1f}{unit})")
-    return "; ".join(notes) or "no part change"
-
-items = [(ROOT / "report/assets/ar_demo" / p["still"],
-          f"<b>Change highlight · pair {int(p['pair'][5:])}</b> (truth): " + " · ".join(f"{v['title']}: {v['drawn']}" for v in p["values"])
-          + f"<br><span style='color:#c8553d'>Ladder: {ladder_note(p['pair'])}</span>") for p in demo["pairs"]]
-items += [(ROOT / "report/assets/ar_demo" / p["still"],
-           f"<b>See-through · pair {int(p['pair'][5:])}</b>: {p['title']} · {p['drawn']} (open at visit 1, closed now; "
-           f"the memory keeps what was seen inside)<br><span style='color:#c8553d'>Ladder: {ladder_note(p['pair'])}</span>")
-          for p in xray["pairs"]]
-display(HTML(WM.stills_html(items)))
-""")
-
-md(r"""
-### 6.2 Action guidance (7 Dec): the same arrows, drawn from the ladder instead of the truth
-
-The three guidance stills say what to do and how much. Their amounts came from simulator truth. The table puts the
-same amounts, read from the ladder's output on the same pairs, next to them.
-""")
-
-code(r"""
+frames = WM.example_frames(ROOT, PAIRS, "pair_0085")
+WM.frames_figure(frames, "Pair 85 through the AR readout: truth on the frame, the ladder in red").show()
 rows = WM.guidance_rows(ROOT, PAIRS)
-values = json.loads((ROOT / "report/assets/ar_guidance/values.json").read_text())
-display(HTML(WM.stills_html([(ROOT / "report/assets/ar_guidance" / im["image"], f"<b>{im['drawn']['label']}</b> · pair "
-                                                                                f"{int(im['pair'][5:])}") for im in values["images"]], columns=3)))
-table = pd.DataFrame(rows)[["label on the still", "unit", "truth", "ladder", "difference", "ladder said"]]
-display(table.style.hide(axis="index").format({"truth": "{:.2f}", "ladder": "{:.2f}", "difference": "{:+.2f}"}))
 diff = {r["unit"]: abs(r["difference"]) for r in rows}
-assert (round(diff["cm"], 1), round(diff["deg"], 1), round(diff["m"], 2)) == (0.2, 0.3, 0.0)
+assert len(frames) == 3 and (round(diff["cm"], 1), round(diff["deg"], 1), round(diff["m"], 2)) == (0.2, 0.3, 0.0)
+door92 = next(r for r in rows if r["unit"] == "deg")
+print(f"the third guidance still (pair {int(door92['pair'][5:])}, '{door92['label on the still']}'): "
+      f"ladder {door92['ladder']:.1f}° against truth {door92['truth']:.1f}°")
 """)
 
 md(r"""
-### 6.3 The iPhone demo (AFFO-40, accepted 10 Dec)
+The other AR stills (four more kitchens, and the see-through view of a closed cabinet) show the same readout on
+other pairs. They stay in `report/assets/ar_demo/` and `report/assets/ar_guidance/` and are not repeated here.
+""")
+
+md(r"""
+### 6.2 The iPhone demo (AFFO-40, accepted 10 Dec)
 
 The phone finds the drawer by two printed markers: A (10 cm) on the drawer front and B (15 cm) on the cabinet body.
 It learns the slide axis from one closed and one open recording. After that, the opening is the movement of A in B's
@@ -132,15 +118,21 @@ the Hugging Face login already on the server; no token was copied, and the downl
 - **Changes:** 397 parts changed state, in 110 pairs. That is enough for the main table (the rule was at least 100).
 - **Hand check:** 30 of 30 judged right.
 
-**The catch** (right panel): the state annotation itself is noisy. Measured on the meshes, the changed doors of the
-hand check are off by a median 7.4°, and only 65 of 105 are within 10°. G1's door line is 10°, so the annotation
-alone uses most of it. AFFO-74 therefore also reports the error against the mesh-measured state; that number is
-reported, not judged.
+**The catch, on one door.** The state annotation itself is noisy. The figure takes one door of the hand-check pairs:
+the one whose error is the median of the 105 changed doors, picked by that rule and not by eye. The annotation says
+it turned 37°. The centre of its mesh points turned 29.6° about the annotated hinge. The gap is 7.4°: inside G1's
+10° door line, but it uses three quarters of the line before any method runs. The two centres also sit at different
+distances from the hinge (21 and 18 cm), because each scan saw a different part of the door; that is real-scan noise
+of its own. Across the 105 doors, only 65 are within 10°. AFFO-74 therefore also reports the error against the
+mesh-measured state; that number is reported, not judged.
 """)
 
 code(r"""
-fig, ms, mesh = WR.multiscan_figure(ROOT)
-fig.show()
+ms, mesh = WR.multiscan_numbers(ROOT)
+ms_config = json.loads((ROOT / WR.MULTISCAN / "resolved_config.json").read_text())["config"]
+line_deg = ms_config["state"]["mesh_tolerance"]["rotation_deg"]
+door = WR.median_door(mesh)
+WR.door_figure(door, line_deg).show()
 rot, tr = ms["by_type"]["rotation"], ms["by_type"]["translation"]
 assert (ms["scan_pairs"], ms["scenes"], ms["matched"], ms["joints_in_scan_a"], ms["changed"]) == (156, 101, 1655, 1860, 397)
 assert round(100 * ms["matched_share_of_a"], 1) == 89.0 and ms["pairs_with_a_change"] == 110 and ms["enough_for_main_table"]
@@ -148,8 +140,12 @@ assert (rot["changed"], tr["changed"]) == (274, 123)
 assert round(rot["abs_change_quantiles"]["p50"]) == 80 and round(tr["abs_change_quantiles"]["p50"], 1) == 22.1
 verdict = json.loads((ROOT / WR.MULTISCAN / "check_verdict.json").read_text())
 assert (verdict["rows"], verdict["right"]) == (30, 30)
-rc = mesh["rotation_changed"]
+rc = mesh["summary"]["rotation_changed"]
 assert (rc["parts"], rc["within_tolerance"], round(rc["abs_error_readable"]["p50"], 1)) == (105, 65, 7.4)
+assert line_deg == 10 and abs(door["error_readable"]) == rc["abs_error_readable"]["p50"]
+assert (door["delta_readable"], round(door["measured_readable"], 1), round(abs(door["error_readable"]), 1)) == (37.0, 29.6, 7.4)
+assert [round(100 * r) for r in door["radius_m"]] == [21, 18]
+print(f"the door: {door['scan_a']} part {door['part_a']} ({door['label_a']}) → {door['scan_b']} part {door['part_b']}")
 """)
 
 md(r"""
@@ -191,4 +187,20 @@ md(r"""
   The stills are the committed AR assets. The iPhone figure is a model. No photo or video of the office is used.
 - **Weeks 3 and 4** (23 Nov – 6 Dec) never got a notebook; their decisions are in `docs/HANDOVER.md` (sections 0
   and 6).
+- **MultiScan:** the door figure is drawn from the numbers of the hand check (`state_mesh_check.json`: the annotated
+  states, the measured turn, the centres' distances from the hinge). No scan, mesh or image of the dataset is shown.
+
+### A second revisit, for reference: pair 169
+
+The main text follows one pair. This one shows the most common object error. The door and the drawer are right, but
+the small moved object stays at its old place in the memory, and its new place is reported as a new object. It is
+one of the 8 moved objects that stay wrong even with true registration; the run's write-up traces them to old places
+that vanished only in part, which happens with thin or low objects.
+""")
+
+code(r"""
+VIEW_169 = W3.load_view(ROOT, "pair_0169")
+fig = W3.revisit_figure(VIEW_169, "Pair 169, visit 2: a door swung, a drawer slid, and a small object moved")
+fig.show()
+display(Markdown("\n".join(f"- {line}" for line in W3.explanations(VIEW_169))))
 """)
