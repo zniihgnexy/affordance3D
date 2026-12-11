@@ -4,6 +4,7 @@ London time) for the project lead. Concise, English, as visual as possible (inte
 It reads only files that already exist (no method is run, CPU only):
   - runs/stage2/ladder_gt_v1/ (summary.json, pairs/*.json, resolved_config.json): the kill test G1 of AFFO-30
   - runs/stage1/robocasa_revisits_v2/pairs/pair_0085 and pair_0169: depth, colour, masks and poses for the 3D views
+  - runs/stage1/multiscan_pairs_v1/ (stats.json, state_mesh_check.json, check_verdict.json): stage 1b of AFFO-29
   - report/assets/ar_demo and report/assets/ar_guidance: the AR stills of AFFO-37 and of 7 December
 Every number quoted in a text cell is checked against those files in the cell after it (assert). Plot code is in
 report/week5_scene3d.py, week5_results.py, week5_media.py and week5_pipeline.py.

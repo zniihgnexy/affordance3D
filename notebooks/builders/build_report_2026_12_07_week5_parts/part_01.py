@@ -17,14 +17,16 @@ figure switch views. Figures from the simulator are drawn from its ground truth 
   +81.5 points; G1 needed +15. The new state θ is off by a median of 0.5° for doors and 0.6 cm for drawers; G1
   allowed 10° and 3 cm. 5 of the 6 predictions written before the run held.
 - **The test is easy by design.** It used true parts, true axes, true camera poses and noise-free depth. It shows the
-  mechanism works, not yet that the paper stands. The second half of G1, on real rescans (MultiScan, AFFO-29), is
-  running. Estimated axes come in stage 3.
+  mechanism works, not yet that the paper stands. The real rescans for the second half of G1 are ready: MultiScan
+  gave 397 changed parts in 156 scan pairs (AFFO-29, accepted 11 Dec). The ladder runs on them next (AFFO-74).
+  Estimated axes come in stage 3.
 - **Where it still fails is objects, not parts.** 22 of its 27 errors are objects, and 17 of those 22 stay wrong
   even with true registration. Thin or low objects barely change the depth.
 - **Research question narrowed (10 Dec, tentative):** the contribution is the memory and the inference on it; AR and
   robots only read it out (C1 representation, C2 inference, C3 readout and evaluation; section 2).
 - **AR readouts.** The guidance stills of 7 Dec were drawn from simulator truth. Drawn from the ladder's output
   instead, their amounts would change by 0.2 cm, 0.3° and 0.00 m (section 6).
+- **Waiting for you: AFFO-31,** the approval of stage 2 → 3, with four decisions on AFFO-7 (section 8).
 - **iPhone demo v0 accepted (10 Dec).** You measured the opening it reads on a real drawer: within 2 cm of a tape
   measure. Its interface is now in English (AFFO-69, waiting for your check).
 """)
@@ -92,8 +94,10 @@ events = pd.DataFrame([
     ("iPhone AR demo v0 (AFFO-40)", "2026-12-04", "2026-12-10 23:59", "demo", "built 4 Dec, installed and accepted 10 Dec"),
     ("AR × affordance note, guidance stills", "2026-12-07", "2026-12-07 23:59", "analysis", "docs/mem/AR融合_..._2026-12-07.md"),
     ("Research question narrowed (tentative)", "2026-12-10", "2026-12-10 23:59", "decision", "position A; C1–C3"),
-    ("Kill test G1 on RoboCasa (AFFO-30)", "2026-12-10 16:00", "2026-12-11 19:30", "experiment", "released 10 Dec, ran and delivered 11 Dec, in review"),
-    ("MultiScan pairs (AFFO-29)", "2026-12-11 10:27", "2026-12-13 23:59", "experiment", "running (bar runs to the end of the week)"),
+    ("Kill test G1 on RoboCasa (AFFO-30)", "2026-12-10 12:00", "2026-12-11 23:59", "experiment", "released 10 Dec; ran, delivered and accepted 11 Dec"),
+    ("MultiScan scan pairs (AFFO-29)", "2026-12-11", "2026-12-11 23:59", "experiment", "accepted 11 Dec: 156 scan pairs, 397 changed parts"),
+    ("G1 on MultiScan (AFFO-74)", "2026-12-11 12:00", "2026-12-13 23:59", "experiment", "released 11 Dec, running (bar to the end of the week)"),
+    ("Approve stage 2 → 3 (AFFO-31)", "2026-12-11 12:00", "2026-12-13 23:59", "decision", "with you since 11 Dec"),
     ("DrawerMemory all in English (AFFO-69)", "2026-12-11", "2026-12-11 23:59", "demo", "waiting for your check on the phone"),
 ], columns=["what", "start", "end", "kind", "note"])
 events["start"], events["end"] = pd.to_datetime(events["start"], format="ISO8601"), pd.to_datetime(events["end"], format="ISO8601")
@@ -103,7 +107,7 @@ fig = px.timeline(events, x_start="start", x_end="end", y="what", color="kind", 
 fig.update_yaxes(autorange="reversed", title=None)
 fig.update_xaxes(range=["2026-12-04", "2026-12-14"], dtick=86400000, tickformat="%a %d", title=None)
 fig.add_vline(x="2026-12-07", line=dict(color="#999", dash="dot"))
-fig.update_layout(height=330, margin=dict(l=10, r=10, t=40, b=30), plot_bgcolor="white",
+fig.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=30), plot_bgcolor="white",
                   title=dict(text="This week (dotted line: Monday 7 Dec)", x=0.01, font=dict(size=15)))
 fig.show()
 """)

@@ -121,25 +121,49 @@ WM.iphone_figure().show()
 """)
 
 md(r"""
-## 7. Stage 1b: real rescans from MultiScan (AFFO-29, running)
+## 7. Stage 1b: real rescans from MultiScan (AFFO-29, accepted 11 Dec)
 
-Since 11 December, Mika has been pairing consecutive scans of the same MultiScan rooms and matching each articulated
-part across the two scans. It records both states and the change. It reads the dataset through the Hugging Face
-login already on the server; no token is copied, and the download is capped near 45 GB. The code is on `main`
-(commits `fd573d4`, `242b84d`, `bc090b7`); the statistics are not in yet. When they are, G1 is judged a second time
-on real data. That second half decides whether the stage-2 approval comes to you as a pass.
+MultiScan scanned the same real rooms more than once, with the parts annotated with joints and states. Mika paired
+every two consecutive scans of a room and matched each articulated part across them. It read the dataset through
+the Hugging Face login already on the server; no token was copied, and the download stayed far below the 45 GB cap.
+- **Scan pairs:** 156, from 101 scenes.
+- **Matching:** 1,655 of 1,860 parts matched (89.0%). Most misses fall in 14 pairs whose dataset alignment is off by
+  0.2 to 0.4 m; the next run leaves those out.
+- **Changes:** 397 parts changed state, in 110 pairs. That is enough for the main table (the rule was at least 100).
+- **Hand check:** 30 of 30 judged right.
+
+**The catch** (right panel): the state annotation itself is noisy. Measured on the meshes, the changed doors of the
+hand check are off by a median 7.4°, and only 65 of 105 are within 10°. G1's door line is 10°, so the annotation
+alone uses most of it. AFFO-74 therefore also reports the error against the mesh-measured state; that number is
+reported, not judged.
+""")
+
+code(r"""
+fig, ms, mesh = WR.multiscan_figure(ROOT)
+fig.show()
+rot, tr = ms["by_type"]["rotation"], ms["by_type"]["translation"]
+assert (ms["scan_pairs"], ms["scenes"], ms["matched"], ms["joints_in_scan_a"], ms["changed"]) == (156, 101, 1655, 1860, 397)
+assert round(100 * ms["matched_share_of_a"], 1) == 89.0 and ms["pairs_with_a_change"] == 110 and ms["enough_for_main_table"]
+assert (rot["changed"], tr["changed"]) == (274, 123)
+assert round(rot["abs_change_quantiles"]["p50"]) == 80 and round(tr["abs_change_quantiles"]["p50"], 1) == 22.1
+verdict = json.loads((ROOT / WR.MULTISCAN / "check_verdict.json").read_text())
+assert (verdict["rows"], verdict["right"]) == (30, 30)
+rc = mesh["rotation_changed"]
+assert (rc["parts"], rc["within_tolerance"], round(rc["abs_error_readable"]["p50"], 1)) == (105, 65, 7.4)
 """)
 
 md(r"""
 ## 8. Next, and what needs you
 
-**Coming to you on AFFO-7** (at the stage-2 summary, after MultiScan): the second half of G1, the plan for stage 3
-(estimated axes, the real test of C1 and C2), and three follow-ups from this run:
-- count colour-only change towards removals;
-- let an accepted part motion claim its leftover points;
-- rerun on MultiScan.
+**Running:** AFFO-74, the ladder on the MultiScan pairs (the second half of G1).
 
 **For you now:**
+- [ ] **AFFO-31, approve stage 2 → 3.** The four decisions are on AFFO-7:
+  - the release condition (the recommendation is to release only if G1 also passes on MultiScan);
+  - the GPU-hour cap and queue for stage 3 (estimated axes, the real test of C1 and C2);
+  - the downloads;
+  - whether to adopt this run's three follow-ups: count colour-only change towards removals, let an accepted part
+    motion claim its leftover points, rerun on MultiScan.
 - [ ] Reinstall DrawerMemory and check the English interface; then mark AFFO-69 done.
 - [ ] Anything here to change: write it in the cell below; it is carried into the builder before the next rebuild.
 
@@ -161,7 +185,8 @@ md(r"""
 - **Quoted, not checked here:** these are taken from `docs/mem/stage2a_results_ladder_gt_v1_2026-12-11.md`.
   - the 11.7 minutes of P6;
   - that 3 of the 5 false alarms had a moving neighbour;
-  - the depth-tolerance cause of the shared object errors.
+  - the depth-tolerance cause of the shared object errors;
+  - the 14 badly aligned MultiScan pairs and the four AFFO-31 decisions (`docs/HANDOVER.md`, sections 5.11 and 8.1).
 - **Media:** the 3D views are our own renders of RoboCasa kitchens (the stage-1a pairs), thinned for the browser.
   The stills are the committed AR assets. The iPhone figure is a model. No photo or video of the office is used.
 - **Weeks 3 and 4** (23 Nov – 6 Dec) never got a notebook; their decisions are in `docs/HANDOVER.md` (sections 0

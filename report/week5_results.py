@@ -223,3 +223,43 @@ def error_figure(run: Run) -> go.Figure:
     _style(fig, f"Where the ladder is still wrong: {total} of {units} units (generous reading)", 420)
     fig.update_layout(margin=dict(l=260), legend=dict(y=-0.25))
     return fig
+
+
+# ---------------------------------------------------------------- stage 1b: MultiScan (AFFO-29)
+
+MULTISCAN = "runs/stage1/multiscan_pairs_v1"
+
+
+def multiscan_figure(root: Path) -> tuple[go.Figure, dict, dict]:
+    """The changed parts of the MultiScan scan pairs, and how far the dataset's own state annotation is from the state
+    measured on the meshes (the changed rotating parts of the hand check). Returns the figure, stats.json and the
+    mesh-check summary."""
+    folder = root / MULTISCAN
+    stats = json.loads((folder / "stats.json").read_text())
+    mesh = json.loads((folder / "state_mesh_check.json").read_text())
+    fig = make_subplots(rows=1, cols=3, horizontal_spacing=0.08, subplot_titles=(
+        f"Rotating parts that changed: {stats['by_type']['rotation']['changed']}",
+        f"Sliding parts that changed: {stats['by_type']['translation']['changed']}",
+        "Dataset annotation vs state measured on the mesh"))
+    for col, (key, unit, colour) in enumerate((("rotation", "°", "#e8743b"), ("translation", "cm", "#2f6db5")), start=1):
+        t = stats["by_type"][key]
+        bins = t["abs_change_histogram"]
+        labels = [f"{b['from']}–{b['to']}" if b["to"] is not None else f"≥ {b['from']}" for b in bins]
+        fig.add_bar(x=labels, y=[b["count"] for b in bins], marker_color=colour, showlegend=False, row=1, col=col,
+                    hovertemplate="%{x} " + unit + ": %{y} parts<extra></extra>")
+        fig.update_xaxes(title=f"change between the two scans ({unit}); median {t['abs_change_quantiles']['p50']:.1f}",
+                         row=1, col=col)
+        fig.update_yaxes(title="parts", row=1, col=col)
+    errors = sorted(abs(p["error_readable"]) for p in mesh["parts"] if p["joint_type"] == "rotation" and p["changed"]
+                    and p["error_readable"] is not None)
+    x, y = _ecdf(errors)
+    fig.add_scatter(x=np.maximum(x, 0.1), y=y, mode="lines", line=dict(color="#8d5bb5", width=3, shape="hv"),
+                    name="changed rotating parts of the hand check", showlegend=False, row=1, col=3)
+    fig.add_vline(x=10, line=dict(color="#c0392b", dash="dash"), row=1, col=3)
+    fig.add_annotation(x=1, y=12, text="G1 door line: 10°", showarrow=False, xanchor="left", font=dict(color="#c0392b"),
+                       row=1, col=3)
+    fig.update_xaxes(type="log", title=f"|annotation − mesh| (°, log); median {np.median(errors):.1f}°", row=1, col=3)
+    fig.update_yaxes(title="share of parts (%)", range=[0, 102], row=1, col=3)
+    _style(fig, f"MultiScan, stage 1b: {stats['changed']} parts changed state across {stats['scan_pairs']} scan "
+                f"pairs; the annotation alone is already off by a median {np.median(errors):.1f}°", 430)
+    return fig, stats, mesh["summary"]

@@ -8,7 +8,7 @@ week under `report/`:
 | 1: 9 to 15 November | `report/week1_2026-11-09_to_11-15.ipynb` | `python scripts/merge_notebooks.py --config configs/report/week1.yaml`: the ten notebooks of that week, merged with their saved outputs (nothing re-run), read from commit `3f2baae` |
 | 2: 16 to 22 November | `report/week2_2026-11-16_to_11-22.ipynb` | `python notebooks/builders/build_report_2026_11_20_week2.py report/week2_2026-11-16_to_11-22.ipynb`, then `jupyter nbconvert --to notebook --execute --inplace` on it |
 | 3 and 4: 23 November to 6 December | none | no notebook was made; the decisions of those weeks are in `docs/HANDOVER.md` |
-| 5: 7 to 13 December | `report/week5_2026-12-07_to_12-13.ipynb` | `python notebooks/builders/build_report_2026_12_07_week5.py report/week5_2026-12-07_to_12-13.ipynb`, then `jupyter nbconvert --to notebook --execute --inplace` on it (needs `runs/stage2/ladder_gt_v1` and the stage-1a pairs 85 and 169) |
+| 5: 7 to 13 December | `report/week5_2026-12-07_to_12-13.ipynb` | `python notebooks/builders/build_report_2026_12_07_week5.py report/week5_2026-12-07_to_12-13.ipynb`, then `jupyter nbconvert --to notebook --execute --inplace` on it (needs `runs/stage2/ladder_gt_v1`, `runs/stage1/multiscan_pairs_v1` and the stage-1a pairs 85 and 169) |
 
 A week's content goes into the notebook of the week it covers (the week-1 summary was generated on Monday 16 November and
 opens the week-1 notebook). Notes from the project lead go into the "✏️ 你的批注" cell of the current week's notebook;

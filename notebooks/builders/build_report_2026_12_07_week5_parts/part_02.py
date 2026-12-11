@@ -144,6 +144,6 @@ md(r"""
 **What this means.** C2's mechanism works as designed. Given the true axes, explaining by affordance is the right
 order of questions, and it removes the "vanished + appeared" failure that every appearance-based method has. The test
 is saturated, though, so it cannot rank design choices. The open risks are elsewhere: real depth noise and real
-rescans (MultiScan, running), and estimated axes (stage 3). Three follow-ups from the run will come to you with the
-stage-2 summary on AFFO-7.
+rescans (MultiScan, next), and estimated axes (stage 3). Whether to adopt the run's three follow-ups (section 8) is
+one of the AFFO-31 decisions.
 """)
