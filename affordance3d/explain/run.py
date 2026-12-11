@@ -18,7 +18,7 @@ from affordance3d.explain import ladder as L
 from affordance3d.explain import metrics as M
 from affordance3d.explain.evidence import see_through, status
 from affordance3d.explain.residual import big_clusters, prepare
-from affordance3d.explain.scene import build_cloud, build_units, load_frames, load_pair, unit_index
+from affordance3d.explain.scene import Pair, build_cloud, build_units, load_frames, load_pair, unit_index
 
 RUNNERS = {"ladder": lambda p, r, c: L.explain(p, r, c),
            "oracle": lambda p, r, c: L.explain(p, r, c, oracle=True),
@@ -42,10 +42,15 @@ def _plain(x):
 def run_pair(pair_dir: Path, cfg: dict) -> dict:
     started = time.time()
     pair = load_pair(pair_dir, cfg)
+    return evaluate(pair, cfg, time.time() - started)
+
+
+def evaluate(pair: Pair, cfg: dict, load_s: float) -> dict:
+    """Every method of the config on one loaded pair: per-unit records, reported additions, timing."""
     loaded = time.time()
     res = prepare(pair, cfg)
     prepared = time.time()
-    methods, timing = {}, {"load_s": loaded - started, "residual_s": prepared - loaded}
+    methods, timing = {}, {"load_s": load_s, "residual_s": prepared - loaded}
     for name in cfg["methods"]:
         t0 = time.time()
         result = RUNNERS[name](pair, res, cfg)
@@ -66,11 +71,18 @@ def self_consistency(pair_dir: Path, cfg: dict) -> dict:
     n = meta["visits"][0]["frames"]
     halves = [load_frames(pair_dir / "visit_0", inp["stride"], list(range(k, n, 2)), ev["window_px"],
                           inp["max_depth_m"]) for k in (0, 1)]
+    units, unit_of_id = build_units(meta)
+    return consistency(meta["pair"], halves, units, unit_of_id, cfg)
+
+
+def consistency(name: str, halves: list, units: tuple, unit_of_id: dict, cfg: dict) -> dict:
+    """The noise check on two halves of one visit, each (Frames, depth, instance ids): per unit the area of the first
+    half's memory that the second half sees through (or sees in another colour), and the appeared clusters."""
+    inp, ev = cfg["input"], cfg["evidence"]
     clouds = [build_cloud(f, d, m, inp["voxel_m"]) for f, d, m in halves]
     va = inp["voxel_m"] ** 2
     mem = status(see_through(clouds[0].xyz, clouds[0].rgb, halves[1][0], ev), ev)
     obs = status(see_through(clouds[1].xyz, clouds[1].rgb, halves[0][0], ev), ev)
-    units, unit_of_id = build_units(meta)
     uid = unit_index(clouds[0].label, unit_of_id)
     per_unit = []
     for u in units:
@@ -81,8 +93,7 @@ def self_consistency(pair_dir: Path, cfg: dict) -> dict:
                              "recoloured": va * float(np.sum(own & mem.colour_bad))})
     appeared = big_clusters(clouds[1].xyz, np.flatnonzero(obs.contradicted), cfg["ladder"]["cluster_radius_m"], 0.0,
                             va)
-    return _plain({"pair": meta["pair"], "units": per_unit, "appeared_clusters_m2": sorted(va * len(g)
-                                                                                           for g in appeared)})
+    return _plain({"pair": name, "units": per_unit, "appeared_clusters_m2": sorted(va * len(g) for g in appeared)})
 
 
 def summarise_noise(records: list[dict], cfg: dict) -> dict:

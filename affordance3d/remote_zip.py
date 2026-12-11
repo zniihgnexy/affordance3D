@@ -7,10 +7,12 @@ needs a seekable file, so `RangeReader` serves its reads from byte ranges fetche
 from __future__ import annotations
 
 import io
+import struct
 import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -139,3 +141,41 @@ def extract_members(reader: RangeReader, names: Iterable[str], dest: Path, worke
         return sum(_extract_one(reader, name, dest) for name in names)
     with ThreadPoolExecutor(workers) as pool:
         return sum(pool.map(lambda name: _extract_one(reader, name, dest), names))
+
+
+LOCAL_HEADER_BYTES = 30
+
+
+def stream_member(fetch: Fetch, info: zipfile.ZipInfo, target: Path, chunk_bytes: int) -> int:
+    """Write one (large) member of a remote zip to `target`, fetched in ranges of `chunk_bytes` and inflated on the
+    way, so that neither the compressed nor the inflated member is held in memory and a dropped connection costs one
+    range, not the member. Its size and CRC are checked against the zip directory. Returns the bytes fetched."""
+    header = fetch(info.header_offset, info.header_offset + LOCAL_HEADER_BYTES - 1)
+    if header[:4] != b"PK\x03\x04":
+        raise ValueError(f"{info.filename}: no local file header at {info.header_offset}")
+    name_len, extra_len = struct.unpack("<HH", header[26:30])
+    start = info.header_offset + LOCAL_HEADER_BYTES + name_len + extra_len
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise ValueError(f"{info.filename}: compression method {info.compress_type} is not supported")
+    inflate = zlib.decompressobj(-15) if info.compress_type == zipfile.ZIP_DEFLATED else None
+    fetched, written, crc = len(header), 0, 0
+    partial = target.with_name(target.name + ".part")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with partial.open("wb") as out:
+        for first in range(start, start + info.compress_size, chunk_bytes):
+            last = min(first + chunk_bytes, start + info.compress_size) - 1
+            data = fetch(first, last)
+            fetched += len(data)
+            plain = inflate.decompress(data) if inflate is not None else data
+            out.write(plain)
+            written, crc = written + len(plain), zlib.crc32(plain, crc)
+        if inflate is not None:
+            tail = inflate.flush()
+            out.write(tail)
+            written, crc = written + len(tail), zlib.crc32(tail, crc)
+    if written != info.file_size or crc != info.CRC:
+        partial.unlink()
+        raise ValueError(f"{info.filename}: {written} bytes with CRC {crc:08x}, the directory says {info.file_size} "
+                         f"bytes with CRC {info.CRC:08x}")
+    partial.replace(target)
+    return fetched

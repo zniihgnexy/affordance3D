@@ -1,0 +1,178 @@
+# Stage 2b (issue AFFO-74): kill test G1 again, on MultiScan real rescans, with the method of stage 2a (config
+# ladder_gt_v1: the explanation ladder with ground-truth parts and axes against three baselines). CPU only, no model.
+#
+#   source scripts/remote/env.sh   # plus a Hugging Face login on the server that can read MultiScan (fetch only)
+#   python scripts/explain_changes_multiscan.py --config configs/stage2/ladder_gt_multiscan_v1.yaml --stage all
+#
+# PRE-REGISTRATION. Every number below is fixed and committed before any comparison of two scans is run. lambda, the
+# ladder, the baselines, G1 and its reading are ladder_gt_v1's, unchanged. New: the input (rendered depth, pixels
+# without a surface unknown). The depth tolerance and the noise line were set again by the noise check below (which
+# never looks at two scans) and came out as ladder_gt_v1's. A different setting needs a new config name; the readings
+# are not changed after the results.
+#
+# Data: the scan pairs of stage 1b (AFFO-29, runs/stage1/multiscan_pairs_v1): 110 consecutive scan pairs with at least
+# one part that changed state (|state_b - state_a| >= 10 deg or 3 cm), 70 scenes. MultiScan is CC BY-NC 4.0: neither
+# its data nor images drawn from it enter the repository.
+#
+# Truth (results use ground truth, and are marked so): only part pairs that stage 1b's rule accepted and did not flag
+# ambiguous are scored (changed or unchanged); the annotated joint type, axis, origin, range and state of scan a are
+# the ladder's "GT parts, GT axes"; the truth of a change is the annotated state difference (rad or m). Unpaired and
+# ambiguous parts and all objects stay in the memory but are not scored: MultiScan has no object correspondence across
+# scans and no truth for additions, so objects and reported additions are only counted. Stage 1b caveats carried
+# here: `state` is used, never `isClosed`; the annotation disagrees with the meshes by a median 7.4 deg (rotation) and
+# 2.4 cm (translation, front face), so a secondary state error against the change measured on the two meshes is
+# reported (not part of G1).
+#
+# Misaligned pairs (the project lead's rule 1): stage 1b found pairs whose dataset alignment is off by 0.2 to 0.4 m
+# (more than 40% of the parts found no partner). Rule written here, before running: more than 40% of the
+# articulations of both scans together unmatched (pair_summary.json). Over all 156 pairs it flags 16 (stage 1b's note
+# said 14; its list was not stored; the two extra are single-joint pairs with no changed part); among the 110 changed
+# pairs the 7 below. The main result leaves them out; a second version keeps them. The run stops if the rule's list
+# differs from this one.
+#
+# Depth (the project lead's rule 3, "measure first, then decide"): the sensor depth streams of the 184 scans of the
+# 110 pairs are 104.7 GB (96.4 GB without the misaligned pairs), above the approved 45 GB; a scene-stratified subset
+# that fits (34 pairs, about 41 GB) would take about 22 h: measured from the server on 2026-12-11, one connection
+# 0.58 MB/s, eight connections 0.46 MB/s in total, HTTP/2 no faster. So the input is RENDERED: each scan's depth and
+# colour come from its own mesh (open3d ray casting, CPU) at its own recorded camera poses, in the LiDAR image
+# geometry (192 x 256, intrinsics of the colour camera scaled), every 30th frame (2 per second at 60 fps). The
+# rendered depth lies on the mesh by construction; the mesh is the scan's fusion of its sensor depth (rendered vs
+# sensor depth on scene_00000_00: median 1.5 cm, p90 5.6 cm). What rendering removes is the per-frame sensor noise
+# within a scan; what it keeps is everything that differs between two scans: two independent reconstructions, the
+# dataset's alignment, and the real change. Downloads: camera tracks and meshes (about 2.2 GB) plus the sensor streams
+# of three scans for the noise check; ledger total stays far below 45 GB.
+#
+# Frames: all poses in scan a's frame (z up): scan a's own; scan b moved by stage 1b's transform_b_to_a (the dataset's
+# alignment), no other registration. Camera poses: ARKit camera-to-world (y up, OpenGL camera axes) taken into the
+# scan's frame by the inverse of align.json's coordinate_transform (back-projected sensor depth lies on the mesh within
+# 8 mm median, 11 mm p90 on scene_00000_00).
+#
+# Empty pixels: in stage 2a's RoboCasa renders every pixel has a surface, so an empty one is free space. In a real
+# scan a pixel without a surface (a hole in the mesh, no sensor return, farther than max_depth_m) means "not
+# measured": it is UNKNOWN to the see-through test (it neither contradicts nor confirms; explain/multiscan_pair.py,
+# unknown_as_unseen). Found by the noise check: read as free space, 10 of 76 parts of three sensor scans crossed the
+# noise line against themselves at every tolerance up to 15 cm (probe ladder_gt_multiscan_v1_noiseprobe).
+name: ladder_gt_multiscan_v1
+outputs: runs/stage2
+workers: 32
+methods: [ladder, latest, triad, scenediff, oracle]
+
+data:
+  source: multiscan
+  stage1_dir: runs/stage1/multiscan_pairs_v1
+  scans_dir: data/multiscan/scans
+  ledger: data/multiscan/download_ledger.jsonl
+  revision: c62c9aad850a8638ac3e42605926a65707600125   # 3dlg-hcvc/MultiScan, as stage 1b
+  pairs: changed
+  misaligned:
+    max_unmatched_share: 0.4
+    pairs: [scene_00048_00__scene_00048_01, scene_00053_00__scene_00053_01, scene_00069_00__scene_00069_01,
+            scene_00097_01__scene_00097_02, scene_00099_00__scene_00099_01, scene_00101_02__scene_00101_03,
+            scene_00111_01__scene_00111_02]
+
+fetch:
+  suffixes: [".jsonl", ".ply"]                                    # camera track, mesh
+  sensor_suffixes: [".depth.zlib", ".confidence.zlib", ".jsonl", ".ply"]
+  workers: 4
+  attempts: 8
+  small_read_bytes: 16384
+  chunk_mb: 8
+  budget_gb: 45
+
+input:
+  depth: rendered
+  stride: 1          # 192 x 256 per frame (the LiDAR image)
+  frame_step: 30     # every 30th recorded frame
+  frame_offset: 0
+  voxel_m: 0.01      # as ladder_gt_v1
+  max_depth_m: 5.0   # the LiDAR's range; the meshes hold nothing reliable beyond it (farther: unknown, see above)
+
+evidence:            # ladder_gt_v1's values, kept by the noise check's rule (below)
+  window_px: 3
+  tol_abs_m: 0.02
+  tol_rel: 0.01
+  min_contra_frames: 2
+  rgb_tol: 60
+
+noise_line:          # ladder_gt_v1's line, kept by the noise check (below)
+  area_m2: 0.002
+  fraction: 0.2
+
+ladder:              # ladder_gt_v1, unchanged
+  lambda: 0.05
+  dof: {L1: 1, L2: 6, L3: 12}
+  support_fraction: 0.2
+  remove_fraction: 0.5
+  min_delta: {revolute_deg: 2.0, prismatic_m: 0.01}
+  theta_search: {revolute_coarse_deg: 2.0, revolute_fine_deg: 0.25, prismatic_coarse_m: 0.01, prismatic_fine_m: 0.001}
+  sweep: {revolute_step_deg: 3.0, prismatic_step_m: 0.02, radius_m: 0.04}
+  max_points: 2000
+  cluster_radius_m: 0.025
+  pair_size_ratio: 4.0
+  icp: {iterations: 30, max_dist_m: [0.2, 0.1, 0.05, 0.03, 0.02], yaw_inits_deg: [0, 90, 180, 270]}
+
+baselines:
+  scenediff: {appearance_similarity: 0.7, histogram_bins: 8}
+
+# Noise check (explain/multiscan_noise.py): one scan against itself, even selected frames as the memory, odd ones as
+# the new visit; scan b is never read. Two inputs: the rendered input (scan a of every pair), and the scan's own
+# LiDAR depth (confidence 2 only; labels and colours from the render on the same ray within 5 cm) on three scans: the
+# one measured first (scene_00000_00) and the two with the smallest depth streams among the scan a of the pairs.
+# Rule, fixed before the check: the depth tolerance is the smallest absolute term on tolerance_grid_m (relative term
+# 1% kept) at which no part or object of the SENSOR check crosses ladder_gt_v1's noise line (20 cm^2 and 20% of what
+# could be checked; stage 2a's own check: 0 of 617); the line is not raised. The rendered check is the same mesh seen
+# twice and cannot set a tolerance; it must show no unit over the line. Appeared clusters are reported, not used: in
+# sensor depth they come from flying pixels at depth edges, which rendered depth does not have.
+# Result 2026-12-11 (probe ladder_gt_multiscan_v1_noiseprobe2, three scans, 76 units, unknown pixels as above):
+#   sensor   units over the line: 0 at every grid value from 2 cm (recoloured as well: 2 at 2 cm); the rule gives
+#            2 cm, ladder_gt_v1's value. 99th percentile of per-unit vanished area 0.18 m^2 at 2 cm (large objects,
+#            each far under 20% of what could be checked). Appeared clusters: 2041, 299 over the line, the largest
+#            1.9 m^2 (flying pixels; this is the noise rendered depth leaves out, for stage 3b).
+#   rendered units over the line 0; 3 appeared clusters, the largest 2 cm^2.
+#   sensor vs rendered depth on the same pixels (6 halves): median 0.6 to 1.4 cm, p90 2.5 to 4.9 cm, p99 15 to 29 cm.
+# Not measured here and not calibrated (that would need two scans): the difference between two reconstructions and
+# the dataset's alignment error; they show up, if at all, in the unchanged rows of the tables.
+noise_check:
+  sensor_scans: [scene_00000_00, scene_00069_00, scene_00093_00]
+  min_confidence: 2
+  label_gap_m: 0.05
+  points: 20000
+  samples: 50000
+  depth_bins_m: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
+  quantile: 0.99
+  occluded_m: 0.1
+  tolerance_grid_m: [0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15]
+
+mesh_truth:
+  min_radius_m: 0.05
+  front_quantile: 0.98
+
+g1:                       # ladder_gt_v1, unchanged
+  method: ladder
+  compared_to: triad
+  reading: generous
+  attribution_margin_points: 15
+  revolute_median_deg: 10
+  prismatic_median_cm: 3
+
+bootstrap: {resamples: 2000, seed: 20261211}
+
+examples: {successes: 4, failures: 4, panel_height: 260, render_scale: 3, jpeg_quality: 88}
+
+# Predictions, written before any comparison of two scans (each is reported as held or not). Known going in:
+# stage 1b measured the annotated change against the meshes (median disagreement 7.4 deg for rotation, 2.4 cm for
+# translation at the front face) and the dataset's alignment of unchanged parts (axis lines, median 3.4 cm, p90
+# 8.5 cm); the tolerance is 2 cm + 1%.
+#   P1  ladder, changed parts, generous: 50 to 85% (RoboCasa: 100%); triad <= 35%
+#   P2  G1: the attribution margin is met (>= 15 points). The state-error checks are not: the revolute median against
+#       the annotation is above 10 deg and the prismatic median above 3 cm, because the annotation itself is off
+#       the geometry by about 7 deg / 2.4 cm and missed parts count with their whole change. So G1 FAILS on MultiScan
+#       on state error, not on attribution.
+#   P3  against the change measured on the meshes (secondary, not G1) the ladder's medians are lower: <= 6 deg and
+#       <= 2 cm on the parts it attributes
+#   P4  false deletions: latest frame wins deletes >= 30% of the changed parts, the ladder <= 10%; unchanged parts:
+#       the ladder deletes <= 5% and leaves >= 80% unchanged (alignment error makes some look changed)
+#   P5  the version with the 7 misaligned pairs: ladder accuracy on changed parts within 5 points of the main one
+#       (8 more changed parts), more false changes on unchanged parts
+#   P6  CPU: about 2 minutes per pair on one core (rendering included); the run stage under 30 minutes with 32 workers
+predictions: [P1, P2, P3, P4, P5, P6]

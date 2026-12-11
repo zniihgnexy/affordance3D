@@ -68,3 +68,39 @@ def test_a_corrupted_member_is_rejected(tmp_path: Path) -> None:
     R.member_names(reader)
     with pytest.raises(zipfile.BadZipFile):
         R.extract_members(reader, ["frames/f_000.bin"], tmp_path)
+
+
+def _deflated_archive(payload: bytes) -> tuple[bytes, zipfile.ZipInfo]:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("small.json", b"{}")
+        archive.writestr("scan/scan.depth.zlib", payload)
+    data = buffer.getvalue()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return data, archive.getinfo("scan/scan.depth.zlib")
+
+
+def test_stream_member_inflates_in_ranges_and_checks_size_and_crc(tmp_path: Path) -> None:
+    payload = bytes(range(256)) * 400 + b"tail"
+    data, info = _deflated_archive(payload)
+    calls = []
+
+    def fetch(first: int, last: int) -> bytes:
+        calls.append((first, last))
+        return data[first:last + 1]
+
+    fetched = R.stream_member(fetch, info, tmp_path / "out" / "scan.depth.zlib", chunk_bytes=100)
+
+    assert (tmp_path / "out" / "scan.depth.zlib").read_bytes() == payload
+    assert not (tmp_path / "out" / "scan.depth.zlib.part").exists()
+    assert all(last - first + 1 <= 100 for first, last in calls[1:])   # header, then ranges of at most 100 bytes
+    assert fetched == 30 + info.compress_size
+
+
+def test_stream_member_rejects_a_member_that_does_not_match_the_directory(tmp_path: Path) -> None:
+    data, info = _deflated_archive(b"abc" * 1000)
+    info.CRC ^= 1
+
+    with pytest.raises(ValueError, match="the directory says"):
+        R.stream_member(lambda a, b: data[a:b + 1], info, tmp_path / "x.bin", chunk_bytes=64)
+    assert not (tmp_path / "x.bin").exists() and not (tmp_path / "x.bin.part").exists()
