@@ -1,0 +1,114 @@
+# Stage 2a (issue AFFO-30, plan of 2026-11-30, released by the project lead on 2026-12-10): the explanation ladder
+# with ground-truth parts and ground-truth axes against three baselines. Kill test G1. CPU only, no model.
+#
+#   python scripts/explain_changes.py --config configs/stage2/ladder_gt_v1.yaml --stage all
+#
+# PRE-REGISTRATION. Every number below (thresholds, lambda, the noise line, G1, the readings, the predictions) is
+# fixed and committed before any comparison of the two visits is run. A different setting needs a new config name;
+# the readings below are not changed after the results.
+#
+# Data: the stage-1a RoboCasa pairs v2 (AFFO-28): 200 pairs, 135 part state changes (98 revolute, 37 prismatic),
+# 68 moved, 68 added, 67 removed objects. MultiScan (AFFO-29) is not in yet: G1 is judged on RoboCasa now and again
+# when MultiScan is in. All 200 pairs are scored; nothing is tuned on them.
+#
+# What every method sees (ground-truth camera poses for both visits, "residual from depth and point clouds"):
+#   memory  = visit 1 as a voxelised point cloud with its ground-truth segmentation into parts and objects;
+#   visit 2 = raw depth and colour (its instance ids are used only by the upper-bound row and for scoring).
+# The ladder also knows each part's ground-truth joint type, axis, pivot, range and visit-1 theta (GT parts, GT
+# axes). It does NOT know which visit-2 points belong to which part or object, nor where a moved object went.
+# The upper-bound row adds ground-truth registration (visit-2 points grouped by their true unit, true object
+# motions); it is marked in every table and is not a method result.
+#
+# Residual: a memory point is "vanished" when visit 2 sees through where it was (in >= 2 frames, more frames than
+# confirm it); a visit-2 point "appeared" when visit 1 saw through it. See affordance3d/explain/evidence.py.
+#
+# Ladder per residual (affordance3d/explain/ladder.py): L0 below the noise line -> no change; L1 the part moves
+# along its axis (1-D search of theta in its range); L2 a rigid 6-DoF motion (parts, and objects gone from their old
+# place registered onto what appeared elsewhere); visibility: what visit 2 could not check keeps its memory
+# ("unobserved"); L3 addition or removal. Selection rule: cost = u / r + lambda * dof, with u the contradicted area of
+# the explanation, r the residual it explains, dof 1 (L1) < 6 (L2) < 12 (L3: removal plus addition, two placements);
+# L3 is always available at u = 0, lowest cost wins.
+#
+# Baselines (affordance3d/explain/baselines.py), same residual and noise line:
+#   latest     latest frame wins (overwrite);
+#   triad      appearance three-way, GEMS-style (code not released; reproduced from arXiv 2610.33158);
+#   scenediff  SceneDiff's classification rule, REPRODUCED (its original needs Pi3, SAM ViT-H and DINOv3 ViT-H+ on a
+#              GPU and a DINOv3 licence request; CPU only here): colour histogram instead of DINOv3 for pairing.
+#
+# Scoring (affordance3d/explain/metrics.py): one class per ground-truth unit (eligible part with its knobs; object)
+# out of unchanged, part_state, moved, addition, removal. Readings: strict (labels as given; "modified" never right)
+# and generous ("still there but changed" counts as the right kind of change for that unit). G1 uses the generous
+# reading, which only helps the baselines. State error: the memory's theta after the update (left alone = old theta,
+# deleted = infinite), degrees for revolute, centimetres for prismatic; the attributed-only median is secondary.
+name: ladder_gt_v1
+outputs: runs/stage2
+workers: 32
+methods: [ladder, latest, triad, scenediff, oracle]
+
+data:
+  pairs_dir: runs/stage1/robocasa_revisits_v2/pairs
+  pairs: all
+
+input:
+  stride: 2          # every 2nd pixel each way: 320 x 240 per frame
+  frames: all        # all 120 frames of each visit
+  voxel_m: 0.01      # clouds voxelised at 1 cm; a point stands for 1 cm^2 of surface
+  max_depth_m: 20.0
+
+evidence:
+  window_px: 3       # nearest and farthest depth over a 3 x 3 window of strided pixels
+  tol_abs_m: 0.02    # depth tolerance 2 cm + 1% of the depth
+  tol_rel: 0.01
+  min_contra_frames: 2
+  rgb_tol: 60        # mean absolute RGB difference (0..255) still counted as the same colour
+
+noise_line:          # L0: a residual counts only with at least this area and this share of what visit 2 could check
+  area_m2: 0.002     # 20 cm^2
+  fraction: 0.2
+
+ladder:
+  lambda: 0.05
+  dof: {L1: 1, L2: 6, L3: 12}
+  support_fraction: 0.2   # a motion is valid only if it is supported (confirmed, same colour) on >= 20% of r
+  remove_fraction: 0.5    # L3 removal (and every baseline's deletion): >= 50% of what visit 2 could check vanished
+  min_delta: {revolute_deg: 2.0, prismatic_m: 0.01}   # smaller motions are not a motion
+  theta_search: {revolute_coarse_deg: 2.0, revolute_fine_deg: 0.25, prismatic_coarse_m: 0.01, prismatic_fine_m: 0.001}
+  sweep: {revolute_step_deg: 3.0, prismatic_step_m: 0.02, radius_m: 0.04}
+  max_points: 2000        # points per set inside a hypothesis test (evenly subsampled, area kept)
+  cluster_radius_m: 0.025
+  pair_size_ratio: 4.0    # L2 for an object tries only clusters within 1/4..4 times its vanished area
+  icp: {iterations: 30, max_dist_m: [0.2, 0.1, 0.05, 0.03, 0.02], yaw_inits_deg: [0, 90, 180, 270]}
+
+baselines:
+  scenediff: {appearance_similarity: 0.7, histogram_bins: 8}
+
+noise_check:              # visit 1 against itself (even frames vs odd frames); run before this file was committed:
+  pairs: [0, 20, 40, 60, 80, 100, 120, 140, 160, 180]
+  # result 2026-12-11 (probe run ladder_gt_v1_noiseprobe): 617 units checked, 0 over the noise line (vanished or
+  # recoloured), 99th percentile of vanished area 0; 5 appeared clusters, the largest 3 cm^2 (line: 20 cm^2). The
+  # test itself adds no residual. It does not measure the cross-visit noise (visit 2 walks a route offset by up to
+  # 8 cm); that is not calibrated on the scored pairs and shows up, if any, in the unchanged rows of the tables.
+
+g1:                       # decided on the point estimates; the bootstrap interval is reported, not used
+  method: ladder
+  compared_to: triad
+  reading: generous
+  attribution_margin_points: 15   # accuracy on changed parts, ladder minus triad
+  revolute_median_deg: 10         # median state error of the changed revolute parts (memory reading)
+  prismatic_median_cm: 3          # and of the changed prismatic parts
+
+bootstrap: {resamples: 2000, seed: 20261211}
+
+examples: {successes: 4, failures: 4, panel_height: 260, jpeg_quality: 88}
+
+# Predictions, written before the run (each is reported as held or not):
+#   P1  ladder, changed parts, generous: >= 85%; triad: <= 30% (doors become "removed + added"; drawers "added")
+#   P2  G1 passes on RoboCasa: margin far above 15 points; medians <= 3 deg and <= 1 cm (well inside 10 deg, 3 cm)
+#   P3  SceneDiff rule, changed parts, generous: between triad and ladder (it pairs the door before and after, but
+#       a drawer that opens leaves nothing vanished to pair with); strict: <= 10% (it can only say "moved")
+#   P4  false deletions: latest frame wins deletes >= 50% of the changed parts and the ladder <= 5%; on unchanged
+#       parts all methods <= 1%
+#   P5  moved objects: ladder recall >= 70%, at least 10 points below the upper bound (partial views make
+#       registration the weak step); additions and removals: ladder recall >= 85%
+#   P6  CPU: under 5 minutes per pair on one core, all methods together (about 20 minutes with 32 workers)
+predictions: [P1, P2, P3, P4, P5, P6]
