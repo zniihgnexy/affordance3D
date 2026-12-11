@@ -19,6 +19,8 @@ REPO = "3dlg-hcvc/MultiScan"
 SCAN_ID = re.compile(r"scene_\d{5}_\d{2}")
 SCAN_ZIP = re.compile(r"scans/(scene_\d{5}_\d{2})\.zip")
 RETRY_PAUSE_S = 4.0
+TIMEOUT_S = 120
+HTTP_PARTIAL_CONTENT = 206
 
 
 def hub_path(revision: str, path_in_repo: str) -> str:
@@ -51,26 +53,41 @@ def scan_ids_in_text(text: str) -> list[str]:
 
 
 def hub_fetch(revision: str, path_in_repo: str, attempts: int) -> Fetch:
-    """A fetch of byte ranges of one dataset file, retried on network errors and on short answers."""
-    from huggingface_hub import HfFileSystem
+    """A fetch of byte ranges of one dataset file, retried on network errors and on short answers.
+
+    huggingface_hub resolves the file's download location once (with the login it finds itself); the ranges are then
+    asked of that location directly, about ten times faster from the server than one hub round trip per range
+    (2026-12-11: about 2 s against 20 to 36 s per range). The location is a short-lived signed URL: it is kept in
+    memory only, never printed or logged, and resolved again when it stops working.
+    """
+    import httpx
+    from huggingface_hub import get_hf_file_metadata, hf_hub_url
     from huggingface_hub.errors import GatedRepoError, RepositoryNotFoundError
 
-    fs, path = HfFileSystem(), hub_path(revision, path_in_repo)
+    url = hf_hub_url(REPO, path_in_repo, repo_type="dataset", revision=revision)
+    client = httpx.Client(timeout=TIMEOUT_S, follow_redirects=True)
+    location: list[str | None] = [None]
 
     def fetch(first: int, last: int) -> bytes:
         problem = "no attempt"
         for attempt in range(attempts):
             try:
-                data = fs.cat_file(path, start=first, end=last + 1)
+                if location[0] is None:
+                    location[0] = get_hf_file_metadata(url).location
+                with client.stream("GET", location[0], headers={"Range": f"bytes={first}-{last}"}) as response:
+                    # anything but 206 is dropped unread: a server ignoring the range would send the whole zip
+                    data = response.read() if response.status_code == HTTP_PARTIAL_CONTENT else b""
                 if len(data) == last - first + 1:
                     return data
-                problem = f"{len(data)} bytes instead of {last - first + 1}"
+                problem = f"HTTP {response.status_code}, {len(data)} bytes instead of {last - first + 1}"
+                location[0] = None  # an expired or refused location is resolved again
             except (GatedRepoError, RepositoryNotFoundError):
                 raise  # no access: retrying cannot help
-            except Exception as error:  # noqa: BLE001 - network trouble of any kind is retried, the last one reported
-                problem = f"{type(error).__name__}: {error}"
+            except Exception as error:  # noqa: BLE001 - network trouble is retried; only its type is kept (no URL)
+                problem = type(error).__name__
+                location[0] = None
             time.sleep(RETRY_PAUSE_S * (attempt + 1))
-        raise RuntimeError(f"{path}: bytes {first}-{last} not fetched in {attempts} attempts ({problem})")
+        raise RuntimeError(f"{REPO}/{path_in_repo}: bytes {first}-{last} not fetched in {attempts} attempts ({problem})")
 
     return fetch
 
