@@ -1,14 +1,14 @@
 """Generate report/week5_2026-12-07_to_12-13.ipynb: the one notebook of week 5 (Monday 7 to Sunday 13 December,
-London time) for the project lead. Concise, English, as visual as possible (interactive 3D where the data allow it).
+London time), used by the project lead in the group meeting next to the live AR demo. English, at most five core
+points, each a plain sentence or two and one figure (the lead's rules of 11 December, docs/HANDOVER.md section 10).
 
 It reads only files that already exist (no method is run, CPU only):
   - runs/stage2/ladder_gt_v1/ (summary.json, pairs/*.json, resolved_config.json): the kill test G1 of AFFO-30
-  - runs/stage1/robocasa_revisits_v2/pairs/pair_0085 and pair_0169: depth, colour, masks and poses for the 3D views
+  - runs/stage1/robocasa_revisits_v2/pairs/pair_0085: depth, colour, masks and poses for the two 3D views
   - runs/stage1/multiscan_pairs_v1/ (stats.json, state_mesh_check.json, check_verdict.json): stage 1b of AFFO-29
-  - report/assets/ar_demo and report/assets/ar_guidance: the AR stills of AFFO-37 and of 7 December
-Every number quoted in a text cell is checked against those files in the cell after it (assert). Plot code is in
-report/week5_scene3d.py, week5_results.py, week5_media.py and week5_pipeline.py. Each section tells one example in full
-(the project lead's rule of 11 December): RoboCasa pair 85 through sections 3, 5 and 6, one MultiScan door in section 7.
+Every number quoted in a text cell is checked against those files in a hidden code cell (assert). Plot code is in
+report/week5_scene3d.py, week5_results.py and week5_pipeline.py. The longer version (all G1 charts, the AR stills,
+the iPhone model; report/week5_media.py) is commit 3350fee.
 
     python notebooks/builders/build_report_2026_12_07_week5.py report/week5_2026-12-07_to_12-13.ipynb
     jupyter nbconvert --to notebook --execute --inplace report/week5_2026-12-07_to_12-13.ipynb

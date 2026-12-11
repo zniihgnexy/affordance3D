@@ -62,8 +62,9 @@ def _style(fig: go.Figure, title: str, height: int) -> go.Figure:
 
 # ---------------------------------------------------------------- G1
 
-def g1_figure(run: Run) -> go.Figure:
-    """Changed-part attribution of every method (generous = the G1 reading; strict for reference) and the G1 line."""
+def g1_figure(run: Run, show_strict: bool = True) -> go.Figure:
+    """Changed-part attribution of every method (generous = the G1 reading; the strict reading next to it unless
+    show_strict is False) and the G1 line."""
     s, g1 = run.summary, run.summary["g1"]
     keys = list(METHODS)
     names = [METHODS[k][0].replace(" (", "<br>(") for k in keys]
@@ -71,10 +72,11 @@ def g1_figure(run: Run) -> go.Figure:
     strict = [100 * s[k]["attribution"]["strict"]["changed_parts"] for k in keys]
     fig = go.Figure()
     fig.add_bar(x=names, y=generous, name="generous reading (the G1 reading)", marker_color=[METHODS[k][1] for k in keys],
-                text=[f"{v:.1f}%" for v in generous], textposition="outside")
-    fig.add_bar(x=names, y=strict, name="strict reading", marker=dict(color="white", line=dict(
-        color=[METHODS[k][1] for k in keys], width=2), pattern=dict(shape="/", fgcolor="#bbb")),
-        text=[f"{v:.1f}%" for v in strict], textposition="outside")
+                text=[f"{v:.1f}%" for v in generous], textposition="outside", showlegend=show_strict)
+    if show_strict:
+        fig.add_bar(x=names, y=strict, name="strict reading", marker=dict(color="white", line=dict(
+            color=[METHODS[k][1] for k in keys], width=2), pattern=dict(shape="/", fgcolor="#bbb")),
+            text=[f"{v:.1f}%" for v in strict], textposition="outside")
     line = 100 * g1["rival_accuracy"] + run.config["g1"]["attribution_margin_points"]
     fig.add_hline(y=line, line=dict(color="#c0392b", dash="dash", width=2),
                   annotation_text=f"G1 line: three-way + {run.config['g1']['attribution_margin_points']} points "
