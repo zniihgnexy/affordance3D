@@ -2,9 +2,9 @@
 # order by that builder, with md() and code() in scope.
 
 md(r"""
-## 2 · 一个例子：再次来访时发生了什么（RoboCasa，第 85 对）
+## 2 · One example: what happened between two visits (RoboCasa, pair 85)
 
-第一次来访建好记忆。第二次来访时有三处变化，记忆按"自由度最少的解释优先"逐个解释：
+The first visit builds the memory. At the second visit three things have changed; the memory explains each one, fewest degrees of freedom first:
 """)
 
 code(r"""
@@ -16,14 +16,14 @@ show(figure)
 """)
 
 md(r"""
-**图 4** (a) 第一次来访后的记忆：橙色是门，蓝色是抽屉，紫色菱形是物体。(b) 第二次来访时相机看到的，圆圈标出三处变化。
-(c) 解释阶梯给出的解释：蓝色是记忆里的位置，橙色是按解释移动后的位置，绿色是第二次来访的真值，箭头是解释出的运动。(d) 第 1 处的近景。
+**Figure 4.** (a) The memory after visit 1: orange = doors, blue = drawers, purple diamonds = objects. (b) What the camera saw at visit 2; circles mark the three changes.
+(c) The explanation ladder's answers: blue = where the memory had the unit, orange = the memory moved by the explanation, green = the truth at visit 2; arrows = the explained motion. (d) Change 1 close up.
 
-1. **抽屉：** L1，沿滑轨拉出 28.9 cm（真值 29.1 cm）✓
-2. **调料瓶：** L2，整体搬动 4.00 m ✓
-3. **黄瓜：** 其实被拿走了，阶梯却解释成"搬动 3.92 m" ✗（物体那一层的错误，不在 G1 的打分范围里）
+1. **Drawer:** L1, slid 28.9 cm along its rail (truth 29.1 cm) ✓
+2. **Shaker:** L2, moved 4.00 m as a whole ✓
+3. **Cucumber:** it was taken away, but the ladder says "moved 3.92 m" ✗ (an object-level error; G1 scores parts only)
 
-## 3 · 关口 G1：仿真（RoboCasa）
+## 3 · Kill test G1: simulation (RoboCasa)
 """)
 
 code(r"""
@@ -38,12 +38,12 @@ show(WS.robocasa_figure(SIM))
 """)
 
 md(r"""
-**图 5**（200 对仿真来访，135 个状态变了的部件）(a) 状态变了的部件里，被正确解释的比例。虚线是 G1 线（外观三分 + 15 个点）。
-(b)(c) 门和抽屉的状态误差累积分布，竖线是 G1 的中位数线，灰线是"记忆不更新"时的误差。
-*上界 = 解释阶梯 + 真值配准，不是方法结果。
+**Figure 5** (200 simulated revisits, 135 parts whose state changed). (a) Share of the changed parts explained correctly. The dashed line is the G1 line (three-way + 15 points).
+(b)(c) Cumulative state error for doors and drawers; the vertical line is G1's median line; grey = the error if the memory is not updated.
+*Upper bound = the ladder plus true registration; not a method result.
 
-**结论：通过。**
-- 归因 100% 对 18.5%，领先 +81.5 个点（95% 区间 +75.0 到 +87.4）。
-- 状态误差中位数：门 0.5°，抽屉 0.6 cm。
-- 但这是无噪声的仿真，只说明机制本身成立。
+**Verdict: pass.**
+- Attribution 100% vs 18.5%, a lead of +81.5 points (95% interval +75.0 to +87.4).
+- Median state error: doors 0.5°, drawers 0.6 cm.
+- But this is noise-free simulation: it only shows that the mechanism works.
 """)

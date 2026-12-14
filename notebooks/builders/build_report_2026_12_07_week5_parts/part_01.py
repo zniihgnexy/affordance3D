@@ -2,16 +2,16 @@
 # scope): run in order by that builder, with md() and code() in scope.
 
 md(r"""
-# 第 5 周周报 · 12 月 7 日至 13 日 · 用 affordance 记忆解释"再次来访时发生了什么"
+# Week 5 · 7–13 Dec 2026 · Explaining a revisit with an affordance memory
 
-*中文草稿（12-14 组会）。修改定稿后再统一译成英文。图里的标注是英文短词，说明在每张图下面。*
+*Group meeting of 14 Dec. Each figure is a row of small panels; its caption is underneath.*
 
-**本周要点**
-1. **研究问题和项目范围定了（§1，本周重点）。** 只看被动的多次来访视频，记住"部件能怎么动"，把没看到过程的变化解释成部件状态的改变。
-2. **一个例子（§2）。** 再次来访时，抽屉被解释成"沿滑轨拉出 28.9 cm"（真值 29.1 cm），而不是"消失加出现"。
-3. **关口 G1 在仿真上通过（§3）。** 状态变了的门和抽屉 100% 解释对，外观三分（GEMS 式）只有 18.5%。
-4. **G1 在真实重扫上差一项（§4）。** 归因仍领先 +52.7 个点，但抽屉状态误差中位数 5.1 cm，超过 3 cm 的线。
-5. **AR 测试视频（§6）。**
+**This week**
+1. **Research question and scope fixed (§1, the main point this week).** From passive revisit videos alone, remember how each part can move, and explain an unseen change as a change of that part's state.
+2. **One example (§2).** On the revisit, a drawer is explained as "slid 28.9 cm along its rail" (truth 29.1 cm), not as "gone, plus something new".
+3. **Kill test G1 passes in simulation (§3).** 100% of the changed doors and drawers are explained correctly; the appearance three-way split (GEMS-style) gets 18.5%.
+4. **On real rescans G1 misses one check (§4).** Attribution still leads by +52.7 points, but the median drawer error is 5.1 cm, above the 3 cm line.
+5. **AR test video (§5).**
 """)
 
 code(r"""
@@ -53,15 +53,15 @@ assert SIM.g1_rule["prismatic_median_cm"] == REAL.g1_rule["prismatic_median_cm"]
 """)
 
 md(r"""
-## 1 · 研究问题与项目范围
+## 1 · Research question and project scope
 
-### 1.1 大图景
+### 1.1 The big picture
 
-- **视频理解看到的是语义：** "这是一个抽屉"。**动作需要的是三维和可动性：** 抽屉往哪拉、现在拉开了多少。
-- **完整三维重建**能给出这些，但它存下每一个表面、每次来访都要重来，绝大部分和动作无关。
-- **我们的想法：只存"能动的东西，以及它能怎么动"。** 每个门和抽屉存成一个关节（轴、范围、当前状态 θ），物体存成可整体搬动的刚体。
-- 这样，再次来访时的变化可以直接读成"**哪个部件的 θ 变了多少**"；这个 θ 也直接给出动作（往哪推、推多远）。
-- 使用场景：家里的使用指导和无障碍辅助为主，家用机器人为辅。
+- **Video understanding sees semantics:** "this is a drawer". **An action needs 3D and motion:** which way the drawer pulls, and how far it is open now.
+- **A full 3D reconstruction** gives this, but it stores every surface and starts over at every visit. Most of it has nothing to do with the action.
+- **Our idea: store only what can move, and how it moves.** Each door and drawer is kept as a joint (axis, range, current state θ); each object as a rigid body that can be moved as a whole.
+- A change at the next visit then reads directly as "**which part's θ changed, and by how much**". The same θ gives the action (which way to push, and how far).
+- Use case: guidance at home and accessibility first; home robots second.
 """)
 
 code(r"""
@@ -69,19 +69,19 @@ show(WS.concept_figure())
 """)
 
 md(r"""
-**图 1（示意）** (a) 完整重建：每次来访存下所有表面。(b) affordance 记忆：只存可动部件的轴、范围和状态 θ，物体存成 6 自由度刚体。
-(c) 再次来访：抽屉被拉开了。记忆把它解释成"沿滑轨滑动"（θ 变了），而不是"抽屉消失，又出现一个新盒子"。
+**Figure 1 (schematic).** (a) Full reconstruction: every surface is stored at every visit. (b) Affordance memory: only the axis, range and state θ of each movable part; objects are rigid bodies with 6 degrees of freedom.
+(c) Revisit: the drawer has been pulled out. The memory explains it as "slid along its rail" (θ changed), not as "the drawer vanished and a new box appeared".
 
-### 1.2 为什么选这个问题
+### 1.2 Why this question
 
-- **动作层面的理解分三层**（11-25 调研）：
-  - 第 1 层，**操作哪个部件**：已经很挤；
-  - 第 2 层，**它怎么动**：2026 年中起基本被 PhysGraph 等占住；
-  - 第 3 层，**它现在是什么状态、两次来访之间什么被动过**：还空着。
-- **再看变化的证据从哪来：**
-  - 机器人一侧要自己动手（PhysVLMM、MessyMem、Ditto in the House），或者看人操作（MoMa-SG、Pandora）；
-  - 被动观看一侧（SceneDiff、GEMS、VSCD）只分"增、删、搬"。
-- **"被动观看 + 部件状态"这个角落没找到同样的工作**（11-30 约 6 次针对性检索）。
+- **Action-level understanding has three layers** (survey of 25 Nov):
+  - layer 1, **which part to act on**: crowded;
+  - layer 2, **how it moves**: mostly taken since mid-2026 (PhysGraph and others);
+  - layer 3, **what state it is in now, and what was moved between visits**: still open.
+- **Where the evidence of a change comes from:**
+  - robot-side work has to act itself (PhysVLMM, MessyMem, Ditto in the House) or watch a person act (MoMa-SG, Pandora);
+  - work on passive viewing (SceneDiff, GEMS, VSCD) only tells added, removed and moved apart.
+- **We found no work in the corner "passive viewing + part state"** (about 6 targeted searches, 30 Nov).
 """)
 
 code(r"""
@@ -89,27 +89,27 @@ show(WS.landscape_figure())
 """)
 
 md(r"""
-**图 2** (a) 动作层面理解的三层，以及每层已有的工作。第 1、2 层的数字取自各自论文的主表；"ours 24.9"是我们 11 月在 SceneFun3D 上的早期结果。
-(b) 近邻工作的位置。横轴是变化的证据从哪来，纵轴是"变化"被表示成什么。位置按阅读笔记定性摆放，不是测出来的。
+**Figure 2.** (a) The three layers of action-level understanding, and the works already in each. Numbers in layers 1 and 2 are from each paper's main table; "ours 24.9" is our early result on SceneFun3D in November.
+(b) Where the nearest works sit. Across: where the evidence of a change comes from; up: what a "change" is represented as. Positions are placed by hand from our reading notes, not measured.
 
-### 1.3 哪些工作启发了我们
+### 1.3 Works that inspired this
 
-| 工作 | 它做了什么 | 我们从它拿了什么 / 它停在哪里 |
+| Work | What it does | What we took / where it stops |
 |---|---|---|
-| **PAM**（2610.21211） | 文字状态机记忆，记"什么时候帮、帮什么" | 启发了"action 的 4D 记忆"：记忆要随时间更新 |
-| **GEMS**（2610.33158） | 高斯记忆，再次来访时只更新变了的区域 | 借鉴"只更新变化"；它只到物体一层，我们的外观三分基线就是复现它 |
-| **SceneDiff**（2512.16908） | 两段视频对比，不训练 | 变化只有增、删、搬，没有"开合" |
-| **PhysGraph**（2606.08655） | 不训练、整屋、存部件怎么动 | 第 2 层它已经做了；"怎么动"在我们这里只是前置模块和一张副表（和它对比） |
-| **PhysVLMM**（2610.40539） | 部件的类别先验、关节证据、按组传播 | 证据来自机器人自己拉；我们把这三点降为模块 B，证据换成被动观测 |
-| **MessyMem**（2609.15976） | 机器人动手前后对比，记"开了 / 关了" | 状态是词，而且要自己动手；我们的状态是数值 θ，来自被动观测 |
+| **PAM** (2610.21211) | A text state-machine memory of "when to help, and with what" | Inspired the "4D memory of actions": the memory has to update over time |
+| **GEMS** (2610.33158) | A Gaussian memory that, on a revisit, updates only the regions that changed | We took "update only what changed"; it stops at objects. Our appearance three-way baseline reproduces it |
+| **SceneDiff** (2512.16908) | Compares two videos, no training | Changes are only added, removed, moved; no opening or closing |
+| **PhysGraph** (2606.08655) | No training, whole room, stores how parts move | It already covers layer 2; for us "how it moves" is only a front-end module and a side table (compared with it) |
+| **PhysVLMM** (2610.40539) | Category priors for parts, joint evidence, propagation within groups | Its evidence comes from the robot pulling; we keep these three as module B, with evidence from passive viewing |
+| **MessyMem** (2609.15976) | Compares before and after the robot's own action; records "opened / closed" | The state is a word, and the robot must act; our state is a number θ, from passive viewing |
 
-### 1.4 研究问题与贡献（12-10 暂定）
+### 1.4 Research question and contributions (tentative, 10 Dec)
 
-> **研究问题：** 只看被动的多次来访视频，存下"部件能怎么动"的记忆，能否把没看到过程的场景变化正确解释为部件状态的改变（而不是"消失加出现"），并由此直接算出几何上正确的动作？
+> **Research question:** from passive revisit videos alone, with a memory of how each part can move, can an unseen scene change be explained correctly as a change of a part's state (rather than "gone, plus new"), and can a geometrically correct action be computed from it directly?
 
-- **RQ1 解释（核心）：** 变化能不能正确归到部件状态上？由关口 G1 判。
-- **RQ2 动作的几何：** 接触点、方向、幅度、先后顺序。
-- **RQ3 多次来访：** 来访次数增加时，误差会不会下降。
+- **RQ1 Explanation (core):** is a change attributed to the right part state? Judged by kill test G1.
+- **RQ2 Action geometry:** contact point, direction, amount, order.
+- **RQ3 More visits:** does the error drop as the number of visits grows?
 """)
 
 code(r"""
@@ -117,21 +117,21 @@ show(WS.pipeline_figure())
 """)
 
 md(r"""
-**图 3** pipeline，红框是三条贡献。**C1** 部件级、以状态为参数的记忆。
-**C2（主贡献）** 用这份记忆解释变化，按"部件沿关节动 → 物体被搬动 → 增加或移除"的顺序尝试，自由度越少越优先。
-**C3** 从更新后的记忆读出动作（碰哪里、往哪个方向、动多少），交给 AR 或机器人。
+**Figure 3.** The pipeline; red boxes are the three contributions. **C1** a part-level memory parameterised by state.
+**C2 (main)** explain a change with this memory, trying "part moved on its joint → object moved → added or removed" in that order, fewest degrees of freedom first.
+**C3** read the action out of the updated memory (where to touch, which way, how far) and hand it to AR or a robot.
 
-### 1.5 项目范围
+### 1.5 Project scope
 
-| 做 | 不做 |
+| In scope | Out of scope |
 |---|---|
-| 家庭室内的门、抽屉（转动和平移关节），以及可搬动的物体 | 机器人控制和策略训练（属于另一个仓库） |
-| 被动的多次来访 RGB-D 视频（带位姿） | 需要看到人手或机器人操作过程的设定 |
-| 部件状态的读出、变化的解释，以及由此算出的动作 | 把 AR 系统本身当研究对象（AR 只是读出端） |
-| 数据：RoboCasa 仿真（精确真值），MultiScan 真实重扫（部件状态真值） | 完整的稠密重建；用户研究 |
+| Doors and drawers at home (revolute and prismatic joints), and objects that can be moved | Robot control and policy training (another repository) |
+| Passive revisit RGB-D videos with camera poses | Settings that need to see a hand or a robot doing the change |
+| Reading part states, explaining changes, and the actions computed from them | The AR system itself as the subject (AR only reads the memory out) |
+| Data: RoboCasa simulation (exact truth), MultiScan real rescans (part-state truth) | Full dense reconstruction; user studies |
 
-**关口 G1**（11-30 事先写死）：在状态变了的部件上，归因准确率比外观三分至少高 15 个点，状态误差中位数门 ≤ 10°、抽屉 ≤ 3 cm。
-这一步先给真值部件和真值轴，只检验"解释"这个机制本身。
+**Kill test G1** (fixed in advance on 30 Nov): on parts whose state changed, attribution beats the appearance three-way split by at least 15 points, and the median state error is ≤ 10° for doors and ≤ 3 cm for drawers.
+This step is given the true parts and true axes, so it tests only the explanation mechanism itself.
 """)
 
 code(r"""

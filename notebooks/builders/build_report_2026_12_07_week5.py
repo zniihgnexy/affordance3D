@@ -1,11 +1,10 @@
 """Generate report/week5_2026-12-07_to_12-13.ipynb: the one notebook of week 5 (Monday 7 to Sunday 13 December,
 London time), used by the project lead in the group meeting of 14 December, next to the AR demo.
 
-This version is a Chinese draft (the lead's request of 14 December): figures are rows of small panels with the
-caption under them; a section of its own on the research question and the project scope (big picture, why this
-question, which works inspired it); a slot at the end for the lead's AR test video; text kept to the core. After the
-lead's edits it is translated to English as a whole. Labels inside the figures are short English, so only the
-markdown changes then.
+Shaped by the lead's requests of 14 December: figures are rows of small panels with the caption under them; a
+section of its own on the research question and the project scope (big picture, why this question, which works
+inspired it); a slot at the end for the lead's AR test video; text kept to the core. It was drafted in Chinese
+(commit a1ebcac) and translated to English after the lead approved the draft the same day.
 
 It reads only files that already exist (no method is run, CPU only):
   - runs/stage2/ladder_gt_v1/ (summary.json, pairs/*.json, resolved_config.json): G1 on RoboCasa (AFFO-30)
@@ -14,7 +13,8 @@ It reads only files that already exist (no method is run, CPU only):
   - runs/stage2/ladder_gt_multiscan_v1/ (summary.json, pairs/*.json, resolved_config.json): G1 on MultiScan (AFFO-74)
 Every number quoted in a text cell is checked against those files in a hidden code cell (assert). Plot code is in
 report/week5_static.py (matplotlib); the example is loaded with report/week5_scene3d.py. The English five-point
-version of 11 December is commit 2d1ccf2; the long version with interactive 3D views is commit 3350fee.
+version of 11 December is commit 2d1ccf2, the Chinese draft a1ebcac; the long version with interactive 3D views is
+commit 3350fee.
 
     python notebooks/builders/build_report_2026_12_07_week5.py report/week5_2026-12-07_to_12-13.ipynb
     jupyter nbconvert --to notebook --execute --inplace report/week5_2026-12-07_to_12-13.ipynb
