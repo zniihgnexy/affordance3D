@@ -1,42 +1,49 @@
-# Cells of build_report_2026_12_07_week5.py, part 2 (points 2 and 3: the running example, RoboCasa pair 85): run in
+# Cells of build_report_2026_12_07_week5.py, part 2 (section 2: one example, section 3: G1 on RoboCasa): run in
 # order by that builder, with md() and code() in scope.
 
 md(r"""
-## 2 · What the memory stores
+## 2 · 一个例子：再次来访时发生了什么（RoboCasa，第 85 对）
 
-The running example: one simulated kitchen (RoboCasa), visited twice. This is the memory after visit 1.
-- **Orange:** doors, with hinge axis and swing range.
-- **Blue:** drawers, with slide direction and range.
-- **Purple:** objects, free to move anywhere.
-
-Hover over an axis to see its state θ (how open it is). θ is a number, so the memory can check it against any later
-visit. The coloured points are only background.
+第一次来访建好记忆。第二次来访时有三处变化，记忆按"自由度最少的解释优先"逐个解释：
 """)
 
 code(r"""
-VIEW_85 = W3.load_view(ROOT, "pair_0085")
-W3.memory_figure(VIEW_85, "The memory after visit 1: parts as joints (axis, range, θ), points only as background").show()
+VIEW = W3.load_view(ROOT, "pair_0085")
+figure, EXPLAINED = WS.example_figure(VIEW, W3)
+assert EXPLAINED == ["drawer: L1 slid 28.9 cm (truth 29.1 cm) ✓", "shaker: L2 moved 4.00 m (6-DoF) ✓",
+                     "cucumber: L2 moved 3.92 m (6-DoF) ✗ truth: removed"], EXPLAINED
+show(figure)
 """)
 
 md(r"""
-## 3 · How a revisit is explained
+**图 4** (a) 第一次来访后的记忆：橙色是门，蓝色是抽屉，紫色菱形是物体。(b) 第二次来访时相机看到的，圆圈标出三处变化。
+(c) 解释阶梯给出的解释：蓝色是记忆里的位置，橙色是按解释移动后的位置，绿色是第二次来访的真值，箭头是解释出的运动。(d) 第 1 处的近景。
 
-The same kitchen at visit 2. For each thing, the memory tries the simplest story first:
-**L1** moved along its joint (1 number) → **L2** moved freely (6 numbers) → **L3** added or removed.
-- **Blue:** before. **Orange:** moved by our explanation. **Green:** where it really is. Orange on green = correct.
-- **Drawer:** L1, slid 28.9 cm (truth 29.1 cm) ✓. **Shaker:** L2, moved 4.0 m ✓.
-- **Cucumber:** removed, but read as moved onto a similar-sized new object ✗. Most remaining errors are objects
-  like this one, not doors or drawers.
+1. **抽屉：** L1，沿滑轨拉出 28.9 cm（真值 29.1 cm）✓
+2. **调料瓶：** L2，整体搬动 4.00 m ✓
+3. **黄瓜：** 其实被拿走了，阶梯却解释成"搬动 3.92 m" ✗（物体那一层的错误，不在 G1 的打分范围里）
+
+## 3 · 关口 G1：仿真（RoboCasa）
 """)
 
 code(r"""
-W3.revisit_figure(VIEW_85, "Visit 2: each change, explained by the simplest motion (✓/✗ against the truth)").show()
-units = {u["name"]: u for u in PAIRS["pair_0085"]["methods"]["ladder"]["units"]}
-drawer, shaker, cucumber = units["stack_1_island_group_1_1_slidejoint"], units["obj_00"], units["obj_03"]
-assert (drawer["via"], round(abs(drawer["delta"]) * 100, 1), round(abs(drawer["gt_delta"]) * 100, 1)) == ("L1", 28.9, 29.1)
-assert (shaker["via"], shaker["gt"], shaker["generous"]) == ("L2", "moved", "moved")
-assert (cucumber["gt"], cucumber["generous"]) == ("removal", "moved")
-tree = WR.error_tree(RUN)
-object_errors = sum(n for b in tree for leaf, n in tree[b].items() if not leaf.startswith("unchanged"))
-assert sum(sum(v.values()) for v in tree.values()) == 27 and object_errors == 22  # most remaining errors are objects
+N_SIM_PAIRS = len(list((ROOT / WS.STAGE2A / "pairs").glob("pair_*.json")))
+assert N_SIM_PAIRS == 200
+assert len(WS.state_errors(SIM, "ladder", "revolute")) == 98 and len(WS.state_errors(SIM, "ladder", "prismatic")) == 37
+assert pct(SIM.summary["scenediff"]["attribution"]["generous"]["changed_parts"]) == 47.4
+assert round(G1_SIM["margin_points"], 1) == 81.5
+assert (round(G1_SIM["bootstrap"]["low"], 1), round(G1_SIM["bootstrap"]["high"], 1)) == (75.0, 87.4)
+assert round(G1_SIM["revolute_median_deg"], 1) == 0.5 and round(G1_SIM["prismatic_median_cm"], 1) == 0.6
+show(WS.robocasa_figure(SIM))
+""")
+
+md(r"""
+**图 5**（200 对仿真来访，135 个状态变了的部件）(a) 状态变了的部件里，被正确解释的比例。虚线是 G1 线（外观三分 + 15 个点）。
+(b)(c) 门和抽屉的状态误差累积分布，竖线是 G1 的中位数线，灰线是"记忆不更新"时的误差。
+*上界 = 解释阶梯 + 真值配准，不是方法结果。
+
+**结论：通过。**
+- 归因 100% 对 18.5%，领先 +81.5 个点（95% 区间 +75.0 到 +87.4）。
+- 状态误差中位数：门 0.5°，抽屉 0.6 cm。
+- 但这是无噪声的仿真，只说明机制本身成立。
 """)
