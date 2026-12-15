@@ -36,9 +36,18 @@ def attribution_table(summary: dict, methods: list[str]) -> str:
     return "\n".join(rows)
 
 
-def state_table(summary: dict, methods: list[str]) -> str:
+def state_table(summary: dict, methods: list[str], reference: dict | None = None) -> str:
+    """With `reference` (another run's summary, stage 2c) a last column with its medians (all parts) per method."""
+    extra = (" v1: median deg / cm |", "---|") if reference else ("", "")
     rows = [("| Method | Revolute: median deg [p25, p75], p90 (n) | attributed only: median | "
-            "Prismatic: median cm [p25, p75], p90 (n) | attributed only: median |"), "|---|---|---|---|---|"]
+            f"Prismatic: median cm [p25, p75], p90 (n) | attributed only: median |{extra[0]}"),
+            "|---|---|---|---|---|" + extra[1]]
+
+    def ref(m: str) -> str:
+        if not reference or m not in reference:
+            return ""
+        e = reference[m]["state_error"]
+        return f" {_num(e['revolute_memory'].get('median'))} / {_num(e['prismatic_memory'].get('median'))} |"
 
     def cell(q: dict) -> str:
         if not q.get("n"):
@@ -49,10 +58,11 @@ def state_table(summary: dict, methods: list[str]) -> str:
         e = summary[m]["state_error"]
         rows.append(f"| {NAMES[m]} | {cell(e['revolute_memory'])} | {_num(e['revolute_attributed'].get('median'))} "
                     f"({e['revolute_attributed']['n']}) | {cell(e['prismatic_memory'])} | "
-                    f"{_num(e['prismatic_attributed'].get('median'))} ({e['prismatic_attributed']['n']}) |")
+                    f"{_num(e['prismatic_attributed'].get('median'))} ({e['prismatic_attributed']['n']}) |{ref(m)}")
     e = summary[methods[0]]["state_error"]
     rows.append(f"| Reference: memory not updated (= the baselines, which give no theta) | "
-                f"{cell(e['revolute_not_updated'])} | – | {cell(e['prismatic_not_updated'])} | – |")
+                f"{cell(e['revolute_not_updated'])} | – | {cell(e['prismatic_not_updated'])} | – |"
+                + (" – |" if reference else ""))
     return "\n".join(rows)
 
 

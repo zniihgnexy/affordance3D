@@ -1,0 +1,209 @@
+# Stage 2c (issue AFFO-77): the ONE re-judgment of kill test G1 on MultiScan. v1 (ladder_gt_multiscan_v1, AFFO-74,
+# pre-registered at dcfec7a, results docs/mem/stage2b_results_ladder_gt_multiscan_v1_2026-12-14.md) FAILED G1 on the
+# prismatic state error (median 5.1 cm, line 3 cm); 43.9% of unchanged parts were left unchanged. Its tolerance and
+# noise line had been set within ONE scan, which cannot see two independent reconstructions plus the dataset's
+# alignment. The project lead approved this one re-judgment on 2026-12-15 (AFFO-78, option b). If v2 fails too,
+# direction A stops. v1's failure stands and is reported.
+#
+#   source scripts/remote/env.sh   # plus a Hugging Face login on the server that can read MultiScan (fetch only)
+#   python scripts/explain_changes_multiscan.py --config configs/stage2/ladder_gt_multiscan_v2.yaml --stage calibrate
+#   (write the choice into evidence.tol_abs_m and noise_line.fraction, commit, then:)
+#   python scripts/explain_changes_multiscan.py --config configs/stage2/ladder_gt_multiscan_v2.yaml --stage all
+#
+# WHAT CHANGES FROM v1, and nothing else (a key-by-key diff of the two configs shows only these):
+#   evidence.tol_abs_m, noise_line.fraction   set by the cross-scan calibration below (null until it has run); the
+#                                             relative term (1%) and the area line (20 cm^2) are kept
+#   calibration                               the calibration set, its grids and its pass share (new)
+#   unchanged_line                            the extra, stricter line for releasing stage 3 (new)
+#   name, and the predictions written in the comments (the list of their labels is v1's)
+# Kept as v1, key for key: lambda, the ladder, the three baselines, ground-truth parts and axes, the rendered-depth
+# input, the frame choice, the misaligned-pair rule and list, the test set (main: 103 pairs; all: 110), G1's three
+# lines and its reading. Not added (one change only): the two rule changes Mika raised at AFFO-30, and background
+# alignment refinement (point 2 of the v1 results).
+#
+# ORDER, written here and enforced by the code: (1) this config, with the calibration list, rule, the unchanged line
+# and the predictions, and with the two calibrated values null, is committed and pushed; (2) the calibrate stage runs
+# under that commit (own run folder runs/stage2/ladder_gt_multiscan_v2_calibration/, its stages.log); it reads only
+# the calibration pairs; (3) its choice is written into this config, committed and pushed; (4) only then the other
+# stages run (their stages.log records that commit). The run stage stops unless the config holds exactly the
+# calibration's choice; until the values are written no other stage starts.
+#
+# CALIBRATION SET (calibration.pairs): stage 1b's 46 scan pairs with no changed part (|delta state| under 10 deg and
+# 3 cm for every paired part) minus the 9 the misaligned-pair rule of v1 flags (more than 40% of the articulations of
+# both scans unmatched): 37 pairs, 32 scenes. None is one of the 110 test pairs (the code checks it). Shared with the
+# test set: 10 calibration pairs share a scene, and each of them a scan, with a test pair (the same 10 for the main 103
+# and for all 110): a different scan pair, so not a leak, reported in the results. 18 of the 37 have no paired,
+# unambiguous part and give nothing to measure; the other 19 hold 99 unchanged parts (78 rotation, 21 translation;
+# stage 1b's part pairs; known before this config, as metadata, no residual computed). Only these parts are measured:
+# objects have no correspondence across scans and may have moved, unpaired parts have no state truth.
+#
+# CALIBRATION RULE (affordance3d/explain/multiscan_calibration.py), fixed here before any calibration pair is read:
+#   Input as the test: each scan's depth rendered from its own mesh at its own poses, every 30th frame, scan b in scan
+#   a's frame by the dataset's alignment only; the shared residual at every grid tolerance (relative term 1% kept).
+#   Per part: V vanished area of its memory points, O what scan b could check; A area of its own scan-b points that
+#   scan a sees through and L0 keeps (clusters >= 20 cm^2), Ob what scan a could check of them.
+#   A part CROSSES the line (t, f) when (V >= 20 cm^2 and V >= f * O) or A >= 20 cm^2: the two ways an unchanged part
+#   draws the ladder's attention (the L1 gate `above_noise`, and appeared clusters, which L0, the gate and the
+#   addition report keep at any share). A part is CHECKED when O >= 20 cm^2 or Ob >= 20 cm^2.
+#   Choice: walk the tolerance grid upwards and, at each tolerance, the fraction grid upwards (from v1's 20% to the
+#   removal share 50%); take the first (t, f) at which at least 95% of the checked parts do not cross.
+#   Why this order: the tolerance is also the band within which the state search cannot tell states apart, so a wider
+#   one costs state precision directly; the fraction only gates which parts the ladder examines, and real changes
+#   also enter through their appeared points, which no fraction gates. Why 95%: the project lead's suggestion.
+#   Why the area line stays at 20 cm^2: it is also the scoring threshold of the metrics (which claim counts for a
+#   part) and the visibility threshold, both of which the re-judgment keeps.
+#   If no (t, f) on the grids meets 95%, nothing is chosen, no test pair runs, and the project lead decides.
+# The within-scan noise check of v1 still runs (same settings) and is reported only.
+name: ladder_gt_multiscan_v2
+outputs: runs/stage2
+workers: 32
+methods: [ladder, latest, triad, scenediff, oracle]
+
+data:
+  source: multiscan
+  stage1_dir: runs/stage1/multiscan_pairs_v1
+  scans_dir: data/multiscan/scans
+  ledger: data/multiscan/download_ledger.jsonl
+  revision: c62c9aad850a8638ac3e42605926a65707600125   # 3dlg-hcvc/MultiScan, as stage 1b
+  pairs: changed
+  misaligned:
+    max_unmatched_share: 0.4
+    pairs: [scene_00048_00__scene_00048_01, scene_00053_00__scene_00053_01, scene_00069_00__scene_00069_01,
+            scene_00097_01__scene_00097_02, scene_00099_00__scene_00099_01, scene_00101_02__scene_00101_03,
+            scene_00111_01__scene_00111_02]
+
+fetch:
+  suffixes: [".jsonl", ".ply"]                                    # camera track, mesh
+  sensor_suffixes: [".depth.zlib", ".confidence.zlib", ".jsonl", ".ply"]
+  workers: 4
+  attempts: 8
+  small_read_bytes: 16384
+  chunk_mb: 8
+  budget_gb: 45
+
+input:
+  depth: rendered
+  stride: 1          # 192 x 256 per frame (the LiDAR image)
+  frame_step: 30     # every 30th recorded frame
+  frame_offset: 0
+  voxel_m: 0.01      # as ladder_gt_v1
+  max_depth_m: 5.0   # the LiDAR's range; the meshes hold nothing reliable beyond it (farther: unknown, see above)
+
+evidence:            # v1's values except tol_abs_m (null until the calibration has run)
+  window_px: 3
+  tol_abs_m: null    # set by the cross-scan calibration (calibration below)
+  tol_rel: 0.01
+  min_contra_frames: 2
+  rgb_tol: 60
+
+noise_line:          # area kept (see the rule above); fraction set by the cross-scan calibration
+  area_m2: 0.002
+  fraction: null
+
+ladder:              # ladder_gt_v1, unchanged
+  lambda: 0.05
+  dof: {L1: 1, L2: 6, L3: 12}
+  support_fraction: 0.2
+  remove_fraction: 0.5
+  min_delta: {revolute_deg: 2.0, prismatic_m: 0.01}
+  theta_search: {revolute_coarse_deg: 2.0, revolute_fine_deg: 0.25, prismatic_coarse_m: 0.01, prismatic_fine_m: 0.001}
+  sweep: {revolute_step_deg: 3.0, prismatic_step_m: 0.02, radius_m: 0.04}
+  max_points: 2000
+  cluster_radius_m: 0.025
+  pair_size_ratio: 4.0
+  icp: {iterations: 30, max_dist_m: [0.2, 0.1, 0.05, 0.03, 0.02], yaw_inits_deg: [0, 90, 180, 270]}
+
+baselines:
+  scenediff: {appearance_similarity: 0.7, histogram_bins: 8}
+
+# Noise check, v1's, unchanged and in v2 REPORTED ONLY (the tolerance now comes from the calibration above). As
+# written for v1 (explain/multiscan_noise.py): one scan against itself, even selected frames as the memory, odd ones as
+# the new visit; scan b is never read. Two inputs: the rendered input (scan a of every pair), and the scan's own
+# LiDAR depth (confidence 2 only; labels and colours from the render on the same ray within 5 cm) on three scans: the
+# one measured first (scene_00000_00) and the two with the smallest depth streams among the scan a of the pairs.
+# Rule, fixed before the check: the depth tolerance is the smallest absolute term on tolerance_grid_m (relative term
+# 1% kept) at which no part or object of the SENSOR check crosses ladder_gt_v1's noise line (20 cm^2 and 20% of what
+# could be checked; stage 2a's own check: 0 of 617); the line is not raised. The rendered check is the same mesh seen
+# twice and cannot set a tolerance; it must show no unit over the line. Appeared clusters are reported, not used: in
+# sensor depth they come from flying pixels at depth edges, which rendered depth does not have.
+# Result 2026-12-11 (probe ladder_gt_multiscan_v1_noiseprobe2, three scans, 76 units, unknown pixels as above):
+#   sensor   units over the line: 0 at every grid value from 2 cm (recoloured as well: 2 at 2 cm); the rule gives
+#            2 cm, ladder_gt_v1's value. 99th percentile of per-unit vanished area 0.18 m^2 at 2 cm (large objects,
+#            each far under 20% of what could be checked). Appeared clusters: 2041, 299 over the line, the largest
+#            1.9 m^2 (flying pixels; this is the noise rendered depth leaves out, for stage 3b).
+#   rendered units over the line 0; 3 appeared clusters, the largest 2 cm^2.
+#   sensor vs rendered depth on the same pixels (6 halves): median 0.6 to 1.4 cm, p90 2.5 to 4.9 cm, p99 15 to 29 cm.
+# Not measured here and not calibrated (that would need two scans): the difference between two reconstructions and
+# the dataset's alignment error; they show up, if at all, in the unchanged rows of the tables.
+noise_check:
+  sensor_scans: [scene_00000_00, scene_00069_00, scene_00093_00]
+  min_confidence: 2
+  label_gap_m: 0.05
+  points: 20000
+  samples: 50000
+  depth_bins_m: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
+  quantile: 0.99
+  occluded_m: 0.1
+  tolerance_grid_m: [0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15]
+
+mesh_truth:
+  min_radius_m: 0.05
+  front_quantile: 0.98
+
+g1:                       # ladder_gt_v1, unchanged
+  method: ladder
+  compared_to: triad
+  reading: generous
+  attribution_margin_points: 15
+  revolute_median_deg: 10
+  prismatic_median_cm: 3
+
+bootstrap: {resamples: 2000, seed: 20261211}
+
+examples: {successes: 4, failures: 4, panel_height: 260, render_scale: 3, jpeg_quality: 88}
+
+calibration:         # new in v2 (rule and set: header)
+  replaces: ladder_gt_multiscan_v1   # the run this one re-judges; its summary gives the v1 column of every table
+  pass_share: 0.95                   # of the checked calibration parts that must not cross the line
+  tolerance_grid_m: [0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15]   # v1's noise-check grid
+  fraction_grid: [0.2, 0.3, 0.4, 0.5]                                       # v1's fraction up to the removal share
+  pairs: [scene_00023_00__scene_00023_01, scene_00025_00__scene_00025_01, scene_00026_00__scene_00026_01,
+          scene_00027_00__scene_00027_01, scene_00028_00__scene_00028_01, scene_00031_00__scene_00031_01,
+          scene_00039_00__scene_00039_01, scene_00046_00__scene_00046_01, scene_00047_00__scene_00047_01,
+          scene_00049_00__scene_00049_01, scene_00050_00__scene_00050_01, scene_00056_00__scene_00056_01,
+          scene_00057_00__scene_00057_01, scene_00058_00__scene_00058_01, scene_00060_00__scene_00060_01,
+          scene_00061_00__scene_00061_01, scene_00062_00__scene_00062_01, scene_00063_00__scene_00063_01,
+          scene_00065_00__scene_00065_01, scene_00070_00__scene_00070_01, scene_00077_00__scene_00077_01,
+          scene_00080_00__scene_00080_01, scene_00083_00__scene_00083_01, scene_00088_00__scene_00088_01,
+          scene_00094_01__scene_00094_02, scene_00101_01__scene_00101_02, scene_00102_01__scene_00102_02,
+          scene_00104_00__scene_00104_01, scene_00104_07__scene_00104_08, scene_00109_02__scene_00109_03,
+          scene_00110_00__scene_00110_01, scene_00110_01__scene_00110_02, scene_00110_02__scene_00110_03,
+          scene_00110_03__scene_00110_04, scene_00112_00__scene_00112_01, scene_00115_00__scene_00115_01,
+          scene_00115_02__scene_00115_03]
+
+unchanged_line:      # new in v2: stricter than G1, never looser. Main version: the ladder leaves at least 80% of the
+                     # unchanged parts unchanged (generous reading, Table 1). Not met: stage 3 is not released even if
+                     # G1 passes; the decision goes back to the project lead.
+  method: ladder
+  reading: generous
+  min_share: 0.8
+
+# Predictions, written before the calibration has read any pair (each is reported as held or not). Known going in:
+# v1's results; stage 1b's alignment of unchanged parts (axis lines, median 3.4 cm, p90 8.5 cm); the annotation is off
+# the meshes by a median 7.4 deg / 2.4 cm. One mechanism matters for state error: within about the tolerance of the
+# true state the see-through score is flat (moved points stay "confirmed"), and the search breaks ties toward the old
+# state, so a wider tolerance biases the estimate toward less change, by up to the tolerance; a drawer moved by less
+# than the tolerance cannot be seen at all and counts with its whole change.
+#   P1  calibration: a (t, f) is found; t between 4 and 10 cm; f stays 20% (the appeared side, which no fraction
+#       gates, binds first). At t = 2 cm (v1's value) at most 70% of the checked calibration parts are under the line.
+#   P2  G1 (point prediction): FAILS again, on the prismatic state error (median above 3 cm), by the mechanism above.
+#       If the calibration gives t >= 5 cm I hold this firmly; at 3 to 4 cm it is close to a coin flip. The
+#       attribution margin is met (ladder 65 to 85% on changed parts, triad <= 35%); the revolute median is met
+#       (<= 10 deg), with low confidence.
+#   P3  unchanged-parts line: the ladder leaves 80 to 92% of unchanged parts unchanged (point 86%): MET. The upper
+#       bound row stays within 5 points of the ladder.
+#   P4  false deletions: the ladder deletes <= 12% of changed parts (v1 16.8%) and <= 5% of unchanged ones (v1 10.6%)
+#   P5  the version with the 7 misaligned pairs gives the same two verdicts as the main one
+#   P6  trace (reported only): the largest class of deleted changed parts is "visibility" (the new state left no
+#       appeared evidence), ahead of "tolerance"
+predictions: [P1, P2, P3, P4, P5, P6]

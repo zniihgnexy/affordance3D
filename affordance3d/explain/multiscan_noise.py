@@ -150,7 +150,10 @@ def summarise(rendered: list[dict], sensor: list[dict], cfg: dict) -> dict:
     if sensor:
         rows = np.concatenate([np.asarray(r["disagreement"]).reshape(-1, 2) for r in sensor])
         rule = choose_tolerance(sensor, cfg)
+        # with a calibration section (stage 2c) the tolerance comes from the cross-scan calibration; this rule is
+        # then reported only
         out["sensor"] = {"scans": [r["pair"] for r in sensor], "rule": rule,
+                         "tolerance_set_by": "calibration" if "calibration" in cfg else "this rule",
                          "config_matches_rule": rule["tol_abs_m"] == cfg["evidence"]["tol_abs_m"],
                          "disagreement_bins": bin_quantiles(rows, nc["depth_bins_m"], nc["quantile"],
                                                             nc["occluded_m"]),
